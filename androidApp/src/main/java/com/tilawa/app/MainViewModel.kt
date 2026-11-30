@@ -22,6 +22,7 @@ import com.tilawa.app.data.Stats
 import com.tilawa.app.data.Surah
 import com.tilawa.app.data.Verse
 import com.tilawa.app.data.Wird
+import com.tilawa.app.data.Mushaf
 import com.tilawa.app.data.WirdItem
 import com.tilawa.app.reminders.Reminders
 
@@ -49,7 +50,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var guardedPackages by mutableStateOf(appGuard.guardedPackages())
         private set
 
-    init { writePauseText() }
+    init {
+        writePauseText()
+        if (!state.readAyahsSeeded) update { Mushaf.seedIfNeeded(it, quran) }
+    }
 
     val surah: Surah? get() = quran.surah(state.selectedSurahId)
 
@@ -161,6 +165,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Counts [segment] as read. Returns the surah name if this finished it (a pass, or today's wird). */
     fun recordSegment(segment: Segment): String? {
+        update { Mushaf.markRead(it, segment.surah.id, segment.verses.map { v -> v.id }) }
         if (segment.wirdId != null) {
             val item = state.wird.firstOrNull { it.id == segment.wirdId } ?: return null
             val (updated, finished) = Wird.record(state, item, segment.surah, segment.verses)

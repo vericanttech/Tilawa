@@ -232,6 +232,13 @@ data class AppState(
     val remindUntil: Int = 22,
     /** Ayahs read per day (epoch day → count), last ~90 days. */
     val dailyAyahs: Map<Long, Int> = emptyMap(),
+    /** Every ayah read, one bit each in Quran order (see Mushaf.markRead): lights the Mushaf on Progress. */
+    val readAyahs: ByteArray = ByteArray(0),
+    /** Pages finished on [pagesLitDay] (epoch day), for "pages lit today". */
+    val pagesLitToday: List<Int> = emptyList(),
+    val pagesLitDay: Long? = null,
+    /** Whether [readAyahs] was filled in from progress saved before it existed. */
+    val readAyahsSeeded: Boolean = false,
 )
 
 data class GuardedApp(val packageName: String, val label: String)

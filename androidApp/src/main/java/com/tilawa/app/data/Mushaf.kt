@@ -147,6 +147,95 @@ object Mushaf {
         return lines
     }
 
+    // ---- What has been read, page by page
+
+    /** Verses in each surah, in order: 6,236 in all. */
+    val verseCounts = intArrayOf(
+        7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128, 111, 110, 98,
+        135, 112, 78, 118, 64, 77, 227, 93, 88, 69, 60, 34, 30, 73, 54, 45, 83, 182, 88,
+        75, 85, 54, 53, 89, 59, 37, 35, 38, 29, 18, 45, 60, 49, 62, 55, 78, 96, 29,
+        22, 24, 13, 14, 11, 11, 18, 12, 12, 30, 52, 52, 44, 28, 28, 20, 56, 40, 31,
+        50, 40, 46, 42, 29, 19, 36, 25, 22, 17, 19, 26, 30, 20, 15, 21, 11, 8, 8,
+        19, 5, 8, 8, 11, 11, 8, 3, 9, 5, 4, 7, 3, 6, 3, 5, 4, 5, 6,
+    )
+    const val AYAH_COUNT = 6236
+    private val offsets = IntArray(115).also { o -> for (i in 0 until 114) o[i + 1] = o[i] + verseCounts[i] }
+
+    /** The ayah's place in the whole Quran, from 0. */
+    fun index(surah: Int, ayah: Int): Int = offsets[surah - 1] + ayah - 1
+
+    /** The ayahs on a page, as places in the whole Quran. */
+    fun indices(page: Int): IntRange {
+        val a = start(pageStarts, page - 1)
+        val b = start(pageStarts, page)
+        return index(a.surah, a.ayah) until index(b.surah, b.ayah)
+    }
+
+    /** The pages of a juz. */
+    fun pagesOfJuz(juz: Int): IntRange {
+        val first = start(juzStarts, juz - 1)
+        val next = start(juzStarts, juz)
+        val firstPage = page(first.surah, first.ayah)
+        val last = if (juz == 30) PAGE_COUNT else page(next.surah, next.ayah) - 1
+        return firstPage..maxOf(last, firstPage)
+    }
+
+    enum class PageState { UNREAD, PARTIAL, READ }
+
+    private fun ByteArray.isRead(i: Int) = (i shr 3) < size && (this[i shr 3].toInt() and (1 shl (i and 7))) != 0
+
+    /** How much of each page (1..604, at [page - 1]) has been read. */
+    fun pageStates(readAyahs: ByteArray): List<PageState> = (1..PAGE_COUNT).map { page ->
+        val range = indices(page)
+        val read = range.count { readAyahs.isRead(it) }
+        when (read) {
+            0 -> PageState.UNREAD
+            range.count() -> PageState.READ
+            else -> PageState.PARTIAL
+        }
+    }
+
+    /** Marks ayahs as read. Pages this finishes are remembered as lit today (unless [countsToday] is false). */
+    fun markRead(state: AppState, surah: Int, ayahs: List<Int>, today: Long = Stats.today(), countsToday: Boolean = true): AppState {
+        if (surah !in 1..114 || ayahs.isEmpty()) return state
+        val bytes = state.readAyahs.copyOf((AYAH_COUNT + 7) / 8)
+        fun complete(page: Int) = indices(page).all { bytes.isRead(it) }
+        val valid = ayahs.filter { it in 1..verseCounts[surah - 1] }
+        val touched = valid.map { page(surah, it) }.toSet()
+        val before = touched.filter(::complete).toSet()
+        for (ayah in valid) {
+            val i = index(surah, ayah)
+            bytes[i shr 3] = (bytes[i shr 3].toInt() or (1 shl (i and 7))).toByte()
+        }
+        if (!countsToday) return state.copy(readAyahs = bytes)
+        val earlier = if (state.pagesLitDay == today) state.pagesLitToday else emptyList()
+        val lit = touched.filter { it !in before && complete(it) && it !in earlier }.sorted()
+        return state.copy(readAyahs = bytes, pagesLitToday = earlier + lit, pagesLitDay = today)
+    }
+
+    /** Pages lit today, in reading order. */
+    fun pagesLitToday(state: AppState, today: Long = Stats.today()): List<Int> =
+        if (state.pagesLitDay == today) state.pagesLitToday else emptyList()
+
+    /**
+     * Before this was kept, reading wasn't recorded by ayah: fill in what the saved progress shows
+     * (the main surah up to where the person is, or all of it after a pass; each wird read so far today).
+     */
+    fun seedIfNeeded(state: AppState, quran: QuranRepository): AppState {
+        if (state.readAyahsSeeded) return state
+        var next = state.copy(readAyahsSeeded = true)
+        quran.surah(state.selectedSurahId)?.let { surah ->
+            val ayahs = if (state.timesThroughSurah > 0) surah.verses.map { it.id }
+            else surah.chunks.take(state.currentChunkIndex).flatMap { it.ayahIds }
+            next = markRead(next, surah.id, ayahs, countsToday = false)
+        }
+        for (item in state.wird) {
+            val upTo = Wird.upTo(state, item)
+            if (upTo > 0) next = markRead(next, item.surahId, (1..upTo).toList(), countsToday = false)
+        }
+        return next
+    }
+
     /** "٣" for 3. */
     fun arabicNumber(n: Int): String = n.toString().map { "٠١٢٣٤٥٦٧٨٩"[it - '0'] }.joinToString("")
 }

@@ -44,6 +44,10 @@ class StateStore(context: Context) {
             remindEveryHours = prefs.getInt("remindEveryHours", 2),
             remindFrom = prefs.getInt("remindFrom", 8),
             remindUntil = prefs.getInt("remindUntil", 22),
+            readAyahs = prefs.getString("readAyahs", null)?.let { android.util.Base64.decode(it, android.util.Base64.NO_WRAP) } ?: ByteArray(0),
+            pagesLitToday = prefs.getString("pagesLitToday", null)?.split(',')?.mapNotNull { it.toIntOrNull() }.orEmpty(),
+            pagesLitDay = prefs.longOrNull("pagesLitDay"),
+            readAyahsSeeded = prefs.getBoolean("readAyahsSeeded", false),
         )
     }
 
@@ -79,6 +83,10 @@ class StateStore(context: Context) {
             .putInt("remindEveryHours", state.remindEveryHours)
             .putInt("remindFrom", state.remindFrom)
             .putInt("remindUntil", state.remindUntil)
+            .putString("readAyahs", android.util.Base64.encodeToString(state.readAyahs, android.util.Base64.NO_WRAP))
+            .putString("pagesLitToday", state.pagesLitToday.joinToString(","))
+            .putLongOrRemove("pagesLitDay", state.pagesLitDay)
+            .putBoolean("readAyahsSeeded", state.readAyahsSeeded)
             .apply()
     }
 
@@ -96,6 +104,9 @@ class StateStore(context: Context) {
         dailyAyahs = emptyMap(),
         wirdProgress = emptyMap(),
         wirdsCompleted = 0,
+        readAyahs = ByteArray(0),
+        pagesLitToday = emptyList(),
+        pagesLitDay = null,
     ).also(::save)
 
     /** Words the "app is paused" notification uses (read by the accessibility service). */

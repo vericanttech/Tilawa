@@ -1,5 +1,8 @@
 package com.tilawa.app.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import com.tilawa.app.data.AppState
+import com.tilawa.app.data.Mushaf
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -398,6 +401,7 @@ fun ProgressScreen(vm: MainViewModel) {
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         ScreenTitle("Progress")
+        IlluminatedMushaf(state)
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(56.dp).clip(CircleShape).background(T.StreakTint), contentAlignment = Alignment.Center) {
@@ -679,3 +683,97 @@ private fun SettingsRow(title: String, subtitle: String, onClick: () -> Unit) {
     }
 }
 
+private val Gold = Color(0xFFD9A23A)
+private val GoldText = Color(0xFF8A6414)
+private val GoldTint = Color(0xFFF3E7C9)
+private val GoldFrame = Color(0xFFC9A24A)
+private val GoldGround = Color(0xFFFBF3DF)
+private val Unread = Color(0xFFE4DFD2)
+
+/** Every page of the Mushaf, lit as it's read; a finished juz gets a gold frame. */
+@Composable
+private fun IlluminatedMushaf(state: AppState) {
+    val states = remember(state.readAyahs) { Mushaf.pageStates(state.readAyahs) }
+    val lit = states.count { it == Mushaf.PageState.READ }
+    val today = Mushaf.pagesLitToday(state).toSet()
+    val finishedJuz = remember(states) { (1..30).filter { juz -> Mushaf.pagesOfJuz(juz).all { states[it - 1] == Mushaf.PageState.READ } } }
+    val percent = Math.round(lit * 100f / Mushaf.PAGE_COUNT)
+    Card {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("$lit", color = T.Accent, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+            Text(" of 604 pages lit", color = T.Muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 6.dp).weight(1f))
+            Text(if (lit > 0 && percent == 0) "<1% of a khatm" else "$percent% of a khatm", color = GoldText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Unread)) {
+            if (lit > 0) {
+                Box(Modifier.fillMaxWidth((lit.toFloat() / Mushaf.PAGE_COUNT).coerceAtLeast(0.015f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(T.Accent))
+            }
+        }
+        if (today.isNotEmpty() || finishedJuz.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (today.isNotEmpty()) MushafChip(if (today.size == 1) "+1 page lit today" else "+${today.size} pages lit today", GoldText, GoldTint)
+                if (finishedJuz.isNotEmpty()) {
+                    MushafChip(if (finishedJuz.size == 1) "Juz ${finishedJuz[0]} illuminated" else "${finishedJuz.size} juz illuminated", T.Ink, T.AccentTint)
+                }
+            }
+        } else if (lit == 0) {
+            Spacer(Modifier.height(10.dp))
+            Text("Each page you finish lights up below.", color = T.Muted, fontSize = 13.sp)
+        }
+    }
+    Card {
+        Column(
+            Modifier.clearAndSetSemantics {
+                contentDescription = "$lit of 604 Mushaf pages read" + if (finishedJuz.isEmpty()) "" else ", ${finishedJuz.size} juz complete"
+            },
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            for (juz in 1..30) {
+                val finished = juz in finishedJuz
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+                        .background(if (finished) GoldGround else Color.Transparent)
+                        .border(1.dp, if (finished) GoldFrame else Color.Transparent, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("$juz", color = if (finished) GoldText else T.Muted, fontSize = 8.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.End, modifier = Modifier.width(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        for (page in Mushaf.pagesOfJuz(juz)) {
+                            val color = when (states[page - 1]) {
+                                Mushaf.PageState.READ -> if (page in today) Gold else T.Accent
+                                Mushaf.PageState.PARTIAL -> T.Accent.copy(alpha = 0.35f)
+                                Mushaf.PageState.UNREAD -> Unread
+                            }
+                            Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(color))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MushafLegend(T.Accent, "Read")
+                MushafLegend(T.Accent.copy(alpha = 0.35f), "Started")
+                MushafLegend(Gold, "Today")
+            }
+        }
+    }
+}
+
+@Composable
+private fun MushafChip(text: String, color: Color, background: Color) {
+    Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(background).padding(horizontal = 10.dp, vertical = 5.dp))
+}
+
+@Composable
+private fun MushafLegend(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(color))
+        Text(label, color = T.Muted, fontSize = 11.sp)
+    }
+}
