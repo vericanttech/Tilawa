@@ -63,6 +63,15 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import com.tilawa.app.data.Mushaf
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeOut
 import com.tilawa.app.MainViewModel
 import com.tilawa.app.Segment
 import androidx.compose.foundation.ScrollState
@@ -191,6 +200,29 @@ private fun ReadingScreen(vm: MainViewModel) {
     var menu by remember { mutableStateOf(false) }
     val scroll = remember(current) { ScrollState(0) }
     val next = remember(current) { vm.nextSegment(current) }
+    // The page thumbnail follows the verse at the top of the screen.
+    val verseTops = remember(current) { mutableStateMapOf<Int, Int>() }
+    val density = LocalDensity.current
+    val topVerse by remember(current) {
+        derivedStateOf {
+            val line = scroll.value + with(density) { 160.dp.toPx() }.toInt()
+            verseTops.filter { it.value <= line }.maxByOrNull { it.value }?.key ?: current.verses.firstOrNull()?.id
+        }
+    }
+    val nowRef = topVerse?.let { Mushaf.Ref(surah.id, it) }
+    val sessionRefs = remember(current) { verses.map { Mushaf.Ref(surah.id, it.id) }.toSet() }
+    val mushafPage = nowRef?.let { Mushaf.page(it.surah, it.ayah) }
+    val mushafLines = remember(mushafPage) { mushafPage?.let { Mushaf.lines(it, vm.quran) }.orEmpty() }
+    var showingMushaf by remember { mutableStateOf(false) }
+    val hints = LocalContext.current.getSharedPreferences("tilawa_hints", android.content.Context.MODE_PRIVATE)
+    var mushafHintSeen by remember { mutableStateOf(hints.getBoolean("mushafThumbnailSeen", false)) }
+    val seeMushafHint = {
+        mushafHintSeen = true
+        hints.edit().putBoolean("mushafThumbnailSeen", true).apply()
+    }
+    if (showingMushaf && mushafPage != null) {
+        MushafPageSheet(mushafPage, vm.quran, sessionRefs, nowRef, dismiss = { showingMushaf = false })
+    }
 
     BackHandler { if (canClose) vm.dismissGate() }
 
@@ -227,10 +259,13 @@ private fun ReadingScreen(vm: MainViewModel) {
             }
         }
 
+        Box(Modifier.weight(1f)) {
         Column(
-            Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 28.dp, vertical = 16.dp),
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 28.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            // Room for the page thumbnail, so it doesn't cover the first verse.
+            if (mushafPage != null) Spacer(Modifier.height(78.dp))
             if (current.wirdId != null && verses.firstOrNull()?.id == 1) {
                 Text("TODAY’S WIRD", color = T.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
                 Spacer(Modifier.height(16.dp))
@@ -241,12 +276,31 @@ private fun ReadingScreen(vm: MainViewModel) {
             }
             verses.forEachIndexed { index, verse ->
                 if (index > 0) VerseDivider()
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(
+                    Modifier.onGloballyPositioned { verseTops[verse.id] = it.positionInParent().y.toInt() },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
                     VerseMark(verse.id)
                     VerseLines(verse, state.readIn, state.showArabic, state.showTransliteration, state.showMeaning)
                 }
             }
             Spacer(Modifier.height(8.dp))
+        }
+        if (mushafPage != null) {
+            Column(
+                Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 14.dp),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                MushafThumbnail(mushafPage, mushafLines, sessionRefs, nowRef) {
+                    seeMushafHint()
+                    showingMushaf = true
+                }
+                // Explained once, the first time someone sees it.
+                AnimatedVisibility(!mushafHintSeen, exit = fadeOut()) { MushafHint(seeMushafHint) }
+            }
+        }
         }
 
         val label = when {

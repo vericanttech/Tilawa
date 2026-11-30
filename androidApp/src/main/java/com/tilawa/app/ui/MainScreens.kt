@@ -624,6 +624,7 @@ private fun AboutSection(vm: MainViewModel, version: String) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             AttributionLink("Quran text", "quran-json · Uthmanic Hafs script") { uri.openUri("https://github.com/risan/quran-json") }
             AttributionLink("Transliteration", "tanzil.net") { uri.openUri("https://tanzil.net") }
+            AttributionLink("Mushaf page numbers", "Tanzil Quran metadata · CC BY 3.0") { uri.openUri("https://tanzil.net/docs/quran_metadata") }
             AttributionLink("English meanings", vm.quran.translationCredit) { uri.openUri("https://quranenc.com/en/browse/english_saheeh") }
         }
         Hairline()
