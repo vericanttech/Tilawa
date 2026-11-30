@@ -88,6 +88,12 @@ struct ReadingView: View {
     @State private var topVerse: Int?
     @State private var showingMushaf = false
     @AppStorage("hint.mushafThumbnailSeen") private var mushafHintSeen = false
+    /// Whether the end of this page has been on screen (the page's key). Done before that asks how far
+    /// they read, so only what was read is counted (they may have read on the Mushaf page, or stopped partway).
+    @State private var reachedEndOf: String?
+    @State private var endY: CGFloat = .infinity
+    @State private var viewportHeight: CGFloat = 0
+    @State private var askingHowFar = false
 
     private var verses: [Verse] { page?.verses ?? [] }
 
@@ -138,6 +144,10 @@ struct ReadingView: View {
                                     Color.clear.preference(key: VerseOffsetKey.self, value: [verse.id: geo.frame(in: .named("reading")).minY])
                                 })
                         }
+                        Color.clear.frame(height: 1)
+                            .background(GeometryReader { geo in
+                                Color.clear.preference(key: EndOffsetKey.self, value: geo.frame(in: .named("reading")).minY)
+                            })
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 28)
@@ -145,6 +155,15 @@ struct ReadingView: View {
                     .padding(.bottom, 24)
                 }
                 .coordinateSpace(name: "reading")
+                .background(GeometryReader { geo in
+                    Color.clear
+                        .onAppear { viewportHeight = geo.size.height; checkEnd() }
+                        .onChange(of: geo.size.height) { viewportHeight = $0; checkEnd() }
+                })
+                .onPreferenceChange(EndOffsetKey.self) { y in
+                    endY = y
+                    checkEnd()
+                }
                 .onPreferenceChange(VerseOffsetKey.self) { offsets in
                     // The last verse whose top has passed the upper part of the screen.
                     let passed = offsets.filter { $0.value <= 160 }
@@ -194,6 +213,30 @@ struct ReadingView: View {
         .onAppear {
             if page == nil { page = appState.firstSegment(wirdId: wirdId) }
         }
+        .sheet(isPresented: $askingHowFar) {
+            if let page, let first = page.verses.first?.id, let last = page.verses.last?.id {
+                HowFarSheet(first: first, last: last, start: min(max(topVerse ?? first, first), last)) { upTo in
+                    askingHowFar = false
+                    recordCurrent(upTo: upTo)
+                    end()
+                }
+                .presentationDetents([.height(330)])
+                .presentationDragIndicator(.visible)
+            }
+        }
+    }
+
+    private func checkEnd() {
+        if viewportHeight > 0, endY <= viewportHeight + 24 { reachedEndOf = page?.key }
+    }
+
+    private func done() {
+        if reachedEndOf != page?.key, verses.count > 1 {
+            askingHowFar = true
+        } else {
+            recordCurrent()
+            end()
+        }
     }
 
     private var barLabel: String {
@@ -214,11 +257,11 @@ struct ReadingView: View {
                     }
                 }
                 .buttonStyle(SoftButtonStyle())
-                Button("Done") { recordCurrent(); end() }
+                Button("Done") { done() }
                     .buttonStyle(PrimaryButtonStyle())
             }
         } else {
-            Button(read.isEmpty ? "Done reading" : "Done") { recordCurrent(); end() }
+            Button(read.isEmpty ? "Done reading" : "Done") { done() }
                 .buttonStyle(PrimaryButtonStyle())
         }
     }
@@ -295,10 +338,13 @@ struct ReadingView: View {
             : "Ayahs \(first)–\(last) of \(surah.totalVerses)"
     }
 
-    private func recordCurrent() {
+    /// Counts this page as read, or only up to ayah `upTo`.
+    private func recordCurrent(upTo: Int? = nil) {
         guard let page else { return }
-        if let name = appState.recordSegment(page) { finished.append(name) }
-        read.append(page)
+        let segment = upTo.map { n in ReadingSegment(surah: page.surah, wirdId: page.wirdId, verses: page.verses.filter { $0.id <= n }) } ?? page
+        guard !segment.verses.isEmpty else { return }
+        if let name = appState.recordSegment(segment) { finished.append(name) }
+        read.append(segment)
     }
 
     private func end() {
@@ -313,6 +359,84 @@ struct ReadingView: View {
 // MARK: - Mushaf page
 
 /// Where the verse at the top of the screen sits, so the page thumbnail can follow the reading.
+/// Where the end of the page sits, to tell when it has been on screen.
+private struct EndOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = .infinity
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = min(value, nextValue()) }
+}
+
+/// Done before the end of the page: how far they read, so the record and their place match. Starts at the
+/// verse they were on; "All of it" is there for anyone who read the rest on the Mushaf page.
+private struct HowFarSheet: View {
+    let first: Int
+    let last: Int
+    let save: (Int) -> Void
+    @State private var upTo: Int
+
+    init(first: Int, last: Int, start: Int, save: @escaping (Int) -> Void) {
+        self.first = first
+        self.last = last
+        self.save = save
+        _upTo = State(initialValue: start)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("How far did you read?")
+                .font(.system(size: 22, weight: .bold))
+                .foregroundColor(DesignTokens.ink)
+            Text("We’ll count what you read and keep your place for next time.")
+                .font(.system(size: 15))
+                .foregroundColor(DesignTokens.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 6)
+            HStack(spacing: 0) {
+                Text("Up to ayah")
+                    .font(.system(size: 15))
+                    .foregroundColor(DesignTokens.muted)
+                Spacer()
+                stepButton("minus", "One ayah less", enabled: upTo > first) { upTo -= 1 }
+                Text("\(upTo)")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundColor(DesignTokens.ink)
+                    .monospacedDigit()
+                    .frame(width: 56)
+                    .accessibilityLabel("Up to ayah \(upTo)")
+                stepButton("plus", "One ayah more", enabled: upTo < last) { upTo += 1 }
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(DesignTokens.surface))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(DesignTokens.paperLine, lineWidth: 1))
+            .padding(.top, 20)
+            HStack(spacing: 10) {
+                Button("Up to ayah \(upTo)") { save(upTo) }
+                    .buttonStyle(SoftButtonStyle())
+                Button("All of it") { save(last) }
+                    .buttonStyle(PrimaryButtonStyle())
+            }
+            .padding(.top, 20)
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(DesignTokens.paper.ignoresSafeArea())
+    }
+
+    private func stepButton(_ symbol: String, _ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(enabled ? DesignTokens.accent : DesignTokens.muted)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(enabled ? DesignTokens.accentTint : DesignTokens.track))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityLabel(label)
+    }
+}
+
 private struct VerseOffsetKey: PreferenceKey {
     static var defaultValue: [Int: CGFloat] = [:]
     static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {

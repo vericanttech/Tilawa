@@ -166,10 +166,16 @@ final class AppStateStore: ObservableObject {
             state = updated
             return finished ? segment.surah.name : nil
         }
-        // A page can hold several chunks: move past all of them.
-        let first = segment.verses.first.flatMap { segment.surah.chunkIndex(of: $0.id) } ?? state.currentChunkIndex
-        let last = segment.verses.last.flatMap { segment.surah.chunkIndex(of: $0.id) } ?? first
-        let finishedPass = recordRead(ayahCount: segment.verses.count, surah: segment.surah, chunks: last - first + 1)
+        // A page can hold several chunks: move past those read to their end. Someone who stopped partway
+        // through one starts there again next time (the verses they did read are counted all the same).
+        let lastId = segment.verses.last?.id ?? 0
+        let chunks = Set(segment.verses.compactMap { segment.surah.chunkIndex(of: $0.id) })
+        let chunksRead = chunks.filter { (segment.surah.chunks[$0].ayahIds.last ?? 0) <= lastId }.count
+        guard chunksRead > 0 else {
+            StatsService.shared.recordVerses(ayahCount: segment.verses.count, state: &state)
+            return nil
+        }
+        let finishedPass = recordRead(ayahCount: segment.verses.count, surah: segment.surah, chunks: chunksRead)
         return finishedPass ? segment.surah.name : nil
     }
 
