@@ -220,6 +220,9 @@ data class AppState(
     /** Today's progress per wird item id; older days are ignored. */
     val wirdProgress: Map<Long, WirdProgress> = emptyMap(),
     val wirdsCompleted: Int = 0,
+    /** The khatm plan, if one is set (see Khatm). */
+    val khatm: KhatmPlan? = null,
+    val khatmsCompleted: Int = 0,
     /** Tilawa Plus. Until billing is built, only switchable in debug builds. */
     val isPro: Boolean = false,
     /** Reading reminders: every [remindEveryHours] hours between [remindFrom] and [remindUntil] (hours, 24 = midnight). */

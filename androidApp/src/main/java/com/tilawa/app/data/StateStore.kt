@@ -39,6 +39,8 @@ class StateStore(context: Context) {
             wird = decodeWird(prefs.getString("wird", null)),
             wirdProgress = decodeWirdProgress(prefs.getString("wirdProgress", null)),
             wirdsCompleted = prefs.getInt("wirdsCompleted", 0),
+            khatm = decodeKhatm(prefs.getString("khatm", null)),
+            khatmsCompleted = prefs.getInt("khatmsCompleted", 0),
             isPro = prefs.getBoolean("isPro", false),
             remindersOn = prefs.getBoolean("remindersOn", true),
             remindEveryHours = prefs.getInt("remindEveryHours", 2),
@@ -79,6 +81,8 @@ class StateStore(context: Context) {
             .putString("wird", encodeWird(state.wird))
             .putString("wirdProgress", encodeWirdProgress(state.wirdProgress))
             .putInt("wirdsCompleted", state.wirdsCompleted)
+            .putString("khatm", state.khatm?.let(::encodeKhatm))
+            .putInt("khatmsCompleted", state.khatmsCompleted)
             .putBoolean("isPro", state.isPro)
             .putBoolean("remindersOn", state.remindersOn)
             .putInt("remindEveryHours", state.remindEveryHours)
@@ -108,7 +112,17 @@ class StateStore(context: Context) {
         readAyahs = ByteArray(0),
         pagesLitToday = emptyList(),
         pagesLitDay = null,
+        khatm = null,
+        khatmsCompleted = 0,
     ).also(::save)
+
+    private fun encodeKhatm(plan: KhatmPlan): String =
+        listOf(plan.startPage.toLong(), plan.startDay, plan.endDay, plan.next.toLong(), plan.dayStartNext.toLong(), plan.day).joinToString(",")
+
+    private fun decodeKhatm(text: String?): KhatmPlan? {
+        val n = text?.split(',')?.mapNotNull { it.toLongOrNull() }?.takeIf { it.size == 6 } ?: return null
+        return KhatmPlan(n[0].toInt(), n[1], n[2], n[3].toInt(), n[4].toInt(), n[5])
+    }
 
     /** Words the "app is paused" notification uses (read by the accessibility service). */
     fun savePauseText(goal: ReadingGoal, detail: String) {

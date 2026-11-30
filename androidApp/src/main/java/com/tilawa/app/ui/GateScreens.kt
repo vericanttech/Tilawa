@@ -75,6 +75,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import com.tilawa.app.data.Khatm
 import com.tilawa.app.data.Mushaf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.AnimatedVisibility
@@ -240,7 +241,8 @@ private fun ReadingScreen(vm: MainViewModel) {
         snapshotFlow { scroll.maxValue == 0 || scroll.value >= scroll.maxValue - with(density) { 24.dp.toPx() } }
             .collect { if (it) reachedEnd = true }
     }
-    var askingHowFar by remember(current) { mutableStateOf(false) }
+    // Set while asking how far they read: what to do once they answer (true = keep reading, false = done).
+    var askingHowFar by remember(current) { mutableStateOf<Boolean?>(null) }
 
     fun recordCurrent(upTo: Int? = null) {
         val segment = if (upTo == null) current else current.copy(verses = current.verses.filter { it.id <= upTo })
@@ -249,20 +251,34 @@ private fun ReadingScreen(vm: MainViewModel) {
         read += segment
     }
 
-    fun done() {
-        if (!reachedEnd && verses.size > 1) askingHowFar = true
-        else { recordCurrent(); vm.finishSession(read.toList(), finished.toList()) }
+    fun finishOrContinue(keepReading: Boolean, upTo: Int? = null) {
+        recordCurrent(upTo)
+        if (keepReading) {
+            // After a partial page, the next one starts right after the last verse they read.
+            val readPart = if (upTo == null) current else current.copy(verses = current.verses.filter { it.id <= upTo })
+            vm.nextSegment(readPart, partial = upTo != null && upTo < (verses.lastOrNull()?.id ?: 0))
+                ?.let { page = it } ?: vm.finishSession(read.toList(), finished.toList())
+        } else {
+            vm.finishSession(read.toList(), finished.toList())
+        }
     }
 
-    if (askingHowFar) {
+    // Done or Keep reading before the end of the page has been on screen: ask how far they read first.
+    fun leave(keepReading: Boolean) {
+        if (!reachedEnd && verses.size > 1) askingHowFar = keepReading
+        else finishOrContinue(keepReading)
+    }
+
+    fun done() = leave(keepReading = false)
+
+    askingHowFar?.let { keepReading ->
         HowFarSheet(
             verses = verses.map { it.id },
             start = topVerse ?: verses.first().id,
-            dismiss = { askingHowFar = false },
+            dismiss = { askingHowFar = null },
         ) { upTo ->
-            askingHowFar = false
-            recordCurrent(upTo)
-            vm.finishSession(read.toList(), finished.toList())
+            askingHowFar = null
+            finishOrContinue(keepReading, upTo)
         }
     }
 
@@ -301,7 +317,7 @@ private fun ReadingScreen(vm: MainViewModel) {
         ) {
             // Room for the page thumbnail, so it doesn't cover the first verse.
             if (mushafPage != null) Spacer(Modifier.height(78.dp))
-            if (current.wirdId != null && verses.firstOrNull()?.id == 1) {
+            if (current.wirdId != null && current.wirdId != Khatm.SEGMENT_ID && verses.firstOrNull()?.id == 1) {
                 Text(tr("gate.todays_wird_caps"), color = T.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
                 Spacer(Modifier.height(16.dp))
             }
@@ -340,6 +356,7 @@ private fun ReadingScreen(vm: MainViewModel) {
 
         val label = when {
             sessionCount > 0 -> trp("done.verses_read", sessionCount)
+            current.wirdId == Khatm.SEGMENT_ID -> tr("khatm.title")
             current.wirdId != null -> tr("gate.todays_wird")
             canClose -> tr("gate.reading")
             else -> tr("gate.moment")
@@ -352,8 +369,7 @@ private fun ReadingScreen(vm: MainViewModel) {
             when {
                 next != null -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SoftButton(if (next.surah.id != surah.id) tr("gate.next_surah", next.surah.title) else tr("gate.keep_reading"), Modifier.weight(1f)) {
-                        recordCurrent()
-                        page = vm.nextSegment(current)
+                        leave(keepReading = true)
                     }
                     Box(Modifier.weight(1f)) {
                         PrimaryButton(tr("common.done")) { done() }

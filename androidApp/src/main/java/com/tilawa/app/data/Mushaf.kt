@@ -164,6 +164,13 @@ object Mushaf {
     /** The ayah's place in the whole Quran, from 0. */
     fun index(surah: Int, ayah: Int): Int = offsets[surah - 1] + ayah - 1
 
+    /** The ayah at place [index] in the whole Quran. */
+    fun ref(index: Int): Ref {
+        val i = index.coerceIn(0, AYAH_COUNT - 1)
+        val surah = (1..114).last { offsets[it - 1] <= i }
+        return Ref(surah, i - offsets[surah - 1] + 1)
+    }
+
     /** The ayahs on a page, as places in the whole Quran. */
     fun indices(page: Int): IntRange {
         val a = start(pageStarts, page - 1)

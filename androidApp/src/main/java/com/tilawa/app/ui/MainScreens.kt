@@ -126,6 +126,8 @@ fun TodayScreen(vm: MainViewModel) {
     if (showPicker) AppPickerSheet(vm) { showPicker = false }
     var wirdSheet by remember { mutableStateOf(false) }
     if (wirdSheet) WirdEditorSheet(vm, editing = null) { wirdSheet = false }
+    var khatmSheet by remember { mutableStateOf(false) }
+    if (khatmSheet) KhatmSheet(vm) { khatmSheet = false }
     // Ticks every minute, so a wird with a time appears when its time comes.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(lifecycle) {
@@ -162,6 +164,7 @@ fun TodayScreen(vm: MainViewModel) {
         val due = com.tilawa.app.data.Wird.available(state, now)
         val untimed = wirdItems.filter { it.remindAt == null }
         if (due.isNotEmpty()) WirdCard(vm, due, now) { wirdSheet = true }
+        state.khatm?.let { KhatmCard(vm, it) { khatmSheet = true } }
         if (surah != null) NowCard(vm, surah)
         if (due.isEmpty() && (wirdItems.isEmpty() || untimed.isNotEmpty())) WirdCard(vm, untimed, now) { wirdSheet = true }
         ReminderCard(vm)
@@ -433,6 +436,9 @@ fun ProgressScreen(vm: MainViewModel) {
             MushafCard(state, pageStates)
             PageByPageCard(state, pageStates)
         }
+        var khatmSheet by remember { mutableStateOf(false) }
+        if (khatmSheet) KhatmSheet(vm) { khatmSheet = false }
+        KhatmPlanCard(vm) { khatmSheet = true }
         val stats = when (state.goal) {
             ReadingGoal.REVIEW -> listOf(
                 "${surah?.let { Stats.strongVerseCount(it, state) } ?: 0}/${surah?.totalVerses ?: 0}" to tr("stat.strong"),
