@@ -52,6 +52,12 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -167,6 +173,7 @@ fun TodayScreen(vm: MainViewModel) {
         state.khatm?.let { KhatmCard(vm, it) { khatmSheet = true } }
         if (surah != null) NowCard(vm, surah)
         if (due.isEmpty() && (wirdItems.isEmpty() || untimed.isNotEmpty())) WirdCard(vm, untimed, now) { wirdSheet = true }
+        if (state.khatm == null) KhatmPlanCard(vm) { khatmSheet = true }
         ReminderCard(vm)
         WeekCard(vm)
 
@@ -438,7 +445,7 @@ fun ProgressScreen(vm: MainViewModel) {
         }
         var khatmSheet by remember { mutableStateOf(false) }
         if (khatmSheet) KhatmSheet(vm) { khatmSheet = false }
-        KhatmPlanCard(vm) { khatmSheet = true }
+        if (state.khatm != null) KhatmPlanCard(vm) { khatmSheet = true }
         val stats = when (state.goal) {
             ReadingGoal.REVIEW -> listOf(
                 "${surah?.let { Stats.strongVerseCount(it, state) } ?: 0}/${surah?.totalVerses ?: 0}" to tr("stat.strong"),
@@ -473,6 +480,11 @@ fun SettingsScreen(vm: MainViewModel) {
     val state = vm.state
     var showApps by remember { mutableStateOf(false) }
     var showReset by remember { mutableStateOf(false) }
+    // Wird, Reading and Reminders fold away, one open at a time, so all three fit on screen.
+    var open by remember { mutableStateOf<String?>(null) }
+    val toggle = { key: String -> open = if (open == key) null else key }
+    var khatmSheet by remember { mutableStateOf(false) }
+    if (khatmSheet) KhatmSheet(vm) { khatmSheet = false }
     // null = closed; Pair(null) = adding; Pair(item) = editing that item.
     var wirdEditor by remember { mutableStateOf<Pair<com.tilawa.app.data.WirdItem?, Unit>?>(null) }
     var serviceOn by remember { mutableStateOf(vm.accessibilityEnabled()) }
@@ -498,10 +510,17 @@ fun SettingsScreen(vm: MainViewModel) {
         SectionLabel(tr("settings.goal"))
         ReadingGoal.entries.forEach { GoalCard(it, state.goal == it) { vm.setGoal(it) } }
 
-        SectionLabel(tr("settings.wird"))
-        WirdSettings(vm) { wirdEditor = it to Unit }
+        Spacer(Modifier.height(12.dp))
+        val wirdNames = state.wird.mapNotNull { vm.quran.surah(it.surahId)?.title }
+        Fold(tr("settings.wird"), wirdNames.joinToString(", ").ifEmpty { tr("wird.add") }, open == "wird", { toggle("wird") }) {
+            WirdSettings(vm) { wirdEditor = it to Unit }
+        }
 
-        SectionLabel(tr("settings.reading"))
+        Fold(tr("khatm.title"), khatmSummary(state.khatm), open == "khatm", { toggle("khatm") }) {
+            KhatmPlanCard(vm) { khatmSheet = true }
+        }
+
+        Fold(tr("settings.reading"), state.readIn.label + " · " + state.readingSessionLength.label, open == "reading", { toggle("reading") }) {
         Card(padding = 0.dp, radius = 20.dp) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("settings.read_in"), color = T.Ink, fontSize = 16.sp)
@@ -529,8 +548,9 @@ fun SettingsScreen(vm: MainViewModel) {
                 }
             }
         }
+        }
 
-        SectionLabel(tr("settings.reminders"))
+        Fold(tr("settings.reminders"), if (state.remindersOn) reminderSummary(state) else tr("remind.off_summary"), open == "reminders", { toggle("reminders") }) {
         Card(padding = 0.dp, radius = 20.dp) {
             ToggleRow(tr("settings.reading_reminders"), tr("notif.channel_desc"), state.remindersOn) { v -> vm.update { it.copy(remindersOn = v) } }
             if (state.remindersOn) {
@@ -544,6 +564,7 @@ fun SettingsScreen(vm: MainViewModel) {
                 Hairline()
                 SettingsRow(tr("settings.test_reminder"), tr("settings.test_reminder_detail")) { vm.testReminder() }
             }
+        }
         }
 
         if (Features.APP_PAUSING) SectionLabel(tr("settings.paused_apps"))
@@ -643,6 +664,27 @@ private fun AttributionLink(title: String, credit: String, onClick: () -> Unit) 
     ) {
         Text(title, color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Text(credit, color = T.Accent, fontSize = 13.sp)
+    }
+}
+
+/** A settings group that folds away: its name and a line about it, opening on tap to show [content]. */
+@Composable
+private fun Fold(title: String, summary: String, open: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(T.Surface)
+                .clickable(role = Role.Button, onClick = onToggle)
+                .semantics { stateDescription = if (open) tr("common.open") else tr("common.closed") }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = T.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(summary, color = T.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.Default.KeyboardArrowDown, null, tint = T.Muted, modifier = Modifier.size(24.dp).rotate(if (open) 180f else 0f))
+        }
+        AnimatedVisibility(open, enter = expandVertically(), exit = shrinkVertically()) { content() }
     }
 }
 

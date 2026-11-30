@@ -125,7 +125,15 @@ fun KhatmCard(vm: MainViewModel, plan: KhatmPlan, onEdit: () -> Unit) {
     }
 }
 
-/** Progress: the plan in a line, or an invitation to set one. */
+/** The plan in a line, for the Khatm row in Settings. */
+fun khatmSummary(plan: KhatmPlan?): String = when {
+    plan == null -> tr("khatm.not_set")
+    Khatm.isComplete(plan) -> tr("khatm.complete")
+    Khatm.today(plan).overdue -> tr("khatm.ended", khatmDate(plan.endDay))
+    else -> tr("khatm.by_date", khatmDate(plan.endDay)) + " · " + tr("khatm.progress", plan.pagesDone, plan.totalPages)
+}
+
+/** The plan in a line (Progress, Settings), or an invitation to set one (Today, Settings). */
 @Composable
 fun KhatmPlanCard(vm: MainViewModel, onOpen: () -> Unit) {
     val plan = vm.state.khatm
