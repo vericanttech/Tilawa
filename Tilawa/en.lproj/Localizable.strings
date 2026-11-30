@@ -66,6 +66,7 @@
 "settings.about_quran" = "Quran text";
 "settings.about_uthmanic" = "%@ · Uthmanic Hafs script";
 "settings.about_transliteration" = "Transliteration";
+"settings.about_pages" = "Mushaf page numbers";
 "settings.about_translation" = "English meanings";
 "settings.about_made_with" = "Made with care for the Muslim community";
 
@@ -75,3 +76,5 @@
 "surah_card.progress" = "Progress";
 "surah_card.of_ayahs" = "%d of %d ayahs";
 "surah_card.up_next_ayah" = "Up next — ayah %d";
+"mushaf.page" = "Page";
+"mushaf.hint" = "Your place on the Mushaf page. Tap to see the whole page.";

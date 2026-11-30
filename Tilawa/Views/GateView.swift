@@ -84,8 +84,24 @@ struct ReadingView: View {
     @State private var read: [ReadingSegment] = []
     @State private var finished: [String] = []
     @State private var showingTextSettings = false
+    /// The verse at the top of the screen (for the page thumbnail), the full page, and a verse to scroll to.
+    @State private var topVerse: Int?
+    @State private var showingMushaf = false
+    @AppStorage("hint.mushafThumbnailSeen") private var mushafHintSeen = false
 
     private var verses: [Verse] { page?.verses ?? [] }
+
+    private var nowRef: Mushaf.Ref? {
+        guard let surah, let id = topVerse ?? verses.first?.id else { return nil }
+        return Mushaf.Ref(surah: surah.id, ayah: id)
+    }
+
+    private var sessionRefs: Set<Mushaf.Ref> {
+        guard let surah else { return [] }
+        return Set(verses.map { Mushaf.Ref(surah: surah.id, ayah: $0.id) })
+    }
+
+    private var mushafPage: Int? { nowRef.map { Mushaf.page(surah: $0.surah, ayah: $0.ayah) } }
     private var surah: Surah? { page?.surah }
     private var sessionCount: Int { read.reduce(0) { $0 + $1.verses.count } }
 
@@ -94,9 +110,12 @@ struct ReadingView: View {
             GateHeader(title: "Surah \(surah?.name ?? "")", onClose: onClose) { textMenu }
 
             ScrollViewReader { proxy in
+                ZStack(alignment: .topTrailing) {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 0) {
                         Color.clear.frame(height: 0).id("top")
+                        // Room for the page thumbnail, so it doesn't cover the first verse.
+                        Color.clear.frame(height: mushafPage == nil ? 0 : 78)
                         if page?.wirdId != nil && verses.first?.id == 1 {
                             Text("TODAY’S WIRD")
                                 .font(.system(size: 11, weight: .semibold))
@@ -114,6 +133,10 @@ struct ReadingView: View {
                         ForEach(Array(verses.enumerated()), id: \.element.id) { index, verse in
                             if index > 0 { VerseDivider() }
                             verseBlock(verse)
+                                .id("v\(verse.id)")
+                                .background(GeometryReader { geo in
+                                    Color.clear.preference(key: VerseOffsetKey.self, value: [verse.id: geo.frame(in: .named("reading")).minY])
+                                })
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -121,7 +144,42 @@ struct ReadingView: View {
                     .padding(.top, 16)
                     .padding(.bottom, 24)
                 }
-                .onChange(of: read.count) { _ in proxy.scrollTo("top", anchor: .top) }
+                .coordinateSpace(name: "reading")
+                .onPreferenceChange(VerseOffsetKey.self) { offsets in
+                    // The last verse whose top has passed the upper part of the screen.
+                    let passed = offsets.filter { $0.value <= 160 }
+                    topVerse = passed.max { $0.value < $1.value }?.key ?? offsets.min { $0.value < $1.value }?.key
+                }
+                .onChange(of: read.count) { _ in
+                    topVerse = nil
+                    proxy.scrollTo("top", anchor: .top)
+                }
+
+                if let mushafPage {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Button {
+                            mushafHintSeen = true
+                            showingMushaf = true
+                        } label: {
+                            MushafThumbnail(page: mushafPage, lines: Mushaf.lines(onPage: mushafPage, quran: QuranService.shared),
+                                            session: sessionRefs, now: nowRef, language: appState.state.language)
+                        }
+                        .buttonStyle(.plain)
+                        // Explained once, the first time someone sees it.
+                        if !mushafHintSeen {
+                            MushafHint(text: Localization.L("mushaf.hint", appState.state.language)) {
+                                withAnimation(.easeOut(duration: 0.2)) { mushafHintSeen = true }
+                            }
+                            .transition(.opacity)
+                        }
+                    }
+                    .padding(.top, 4)
+                    .padding(.trailing, 14)
+                    .sheet(isPresented: $showingMushaf) {
+                        MushafPageSheet(page: mushafPage, session: sessionRefs, now: nowRef)
+                    }
+                }
+                }
             }
 
             if let page {
@@ -249,6 +307,226 @@ struct ReadingView: View {
         } else {
             onClose()
         }
+    }
+}
+
+// MARK: - Mushaf page
+
+/// Where the verse at the top of the screen sits, so the page thumbnail can follow the reading.
+private struct VerseOffsetKey: PreferenceKey {
+    static var defaultValue: [Int: CGFloat] = [:]
+    static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
+        value.merge(nextValue(), uniquingKeysWith: { $1 })
+    }
+}
+
+/// A small Mushaf page in the corner of the reading: its lines, with the verse being read (dark)
+/// and the rest of this session's verses (light) marked.
+struct MushafThumbnail: View {
+    let page: Int
+    let lines: [Mushaf.Line]
+    let session: Set<Mushaf.Ref>
+    let now: Mushaf.Ref?
+    let language: Language
+
+    var body: some View {
+        VStack(spacing: 2.5) {
+            ForEach(lines) { line in
+                if line.isHeader {
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .stroke(DesignTokens.outline, lineWidth: 1)
+                        .frame(height: 4)
+                        .padding(.horizontal, 5)
+                } else {
+                    Capsule().fill(color(line)).frame(height: 3)
+                }
+            }
+            VStack(spacing: 0) {
+                Text(Localization.L("mushaf.page", language).uppercased())
+                    .font(.system(size: 7, weight: .semibold))
+                    .tracking(0.6)
+                Text("\(page)")
+                    .font(.system(size: 10, weight: .semibold))
+            }
+            .foregroundColor(DesignTokens.muted)
+            .padding(.top, 3)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 8)
+        .frame(width: 56)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(DesignTokens.paper))
+        // A double frame, like a printed Mushaf page.
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(DesignTokens.paperLine, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous)
+            .stroke(DesignTokens.accent.opacity(0.3), lineWidth: 0.75)
+            .padding(3))
+        .animation(.easeInOut(duration: 0.25), value: now)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Mushaf page \(page)")
+        .accessibilityHint("Shows the whole page")
+    }
+
+    private func color(_ line: Mushaf.Line) -> Color {
+        if let now, line.refs.contains(now) { return DesignTokens.accent }
+        if !line.refs.isDisjoint(with: session) { return DesignTokens.accent.opacity(0.35) }
+        return DesignTokens.outline
+    }
+}
+
+/// A one-time bubble under the page thumbnail saying what it is.
+struct MushafHint: View {
+    let text: String
+    let dismiss: () -> Void
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            HintArrow()
+                .fill(DesignTokens.accent)
+                .frame(width: 14, height: 7)
+                .padding(.trailing, 21)
+            Text(text)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(.white)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(width: 210, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(DesignTokens.accent))
+        }
+        .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: dismiss)
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+private struct HintArrow: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// The whole Mushaf page, in our Uthmanic text, with this session's verses marked. For seeing where you
+/// are only: it doesn't move the reading, and verses outside this session are blurred so they're read
+/// in the reading itself, where they're tracked.
+struct MushafPageSheet: View {
+    let page: Int
+    let session: Set<Mushaf.Ref>
+    let now: Mushaf.Ref?
+
+    @Environment(\.dismiss) private var dismiss
+    private let quran = QuranService.shared
+
+    private struct Run: Identifiable {
+        let id: Int
+        let surah: Surah
+        let refs: [Mushaf.Ref]
+    }
+
+    /// Consecutive verses of a run that are all in this session, or all outside it.
+    private struct Segment: Identifiable {
+        let id: Int
+        let refs: [Mushaf.Ref]
+        let inSession: Bool
+    }
+
+    var body: some View {
+        let runs = makeRuns()
+        VStack(spacing: 0) {
+            HStack {
+                Text("Page \(page) · Juz \(Mushaf.juz(page: page))")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(DesignTokens.ink)
+                Spacer()
+                Button("Done") { dismiss() }
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(DesignTokens.accent)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 14) {
+                    ForEach(runs) { run in
+                        if run.refs.first?.ayah == 1 {
+                            Text(run.surah.nameArabic)
+                                .font(DesignTokens.arabic(20))
+                                .foregroundColor(DesignTokens.accent)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(DesignTokens.paperLine, lineWidth: 1))
+                        }
+                        ForEach(segments(of: run)) { segment in
+                            Text(text(for: segment.refs, in: run.surah))
+                                .font(DesignTokens.readingArabic(26))
+                                .lineSpacing(10)
+                                .multilineTextAlignment(.center)
+                                .frame(maxWidth: .infinity)
+                                .environment(\.layoutDirection, .rightToLeft)
+                                .opacity(segment.inSession ? 1 : 0.4)
+                                .blur(radius: segment.inSession ? 0 : 4)
+                                .accessibilityHidden(!segment.inSession)
+                        }
+                    }
+                    Text("\(page)")
+                        .font(.system(size: 12))
+                        .foregroundColor(DesignTokens.muted)
+                    Text("The verses you’re reading are marked. The rest of the page opens as you read on.")
+                        .font(.system(size: 12))
+                        .foregroundColor(DesignTokens.muted)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+            }
+        }
+        .background(DesignTokens.paper.ignoresSafeArea())
+    }
+
+    private func makeRuns() -> [Run] {
+        var runs: [Run] = []
+        for ref in Mushaf.refs(onPage: page, quran: quran) {
+            if let last = runs.last, last.surah.id == ref.surah {
+                runs[runs.count - 1] = Run(id: last.id, surah: last.surah, refs: last.refs + [ref])
+            } else if let surah = quran.surah(id: ref.surah) {
+                runs.append(Run(id: runs.count, surah: surah, refs: [ref]))
+            }
+        }
+        return runs
+    }
+
+    private func segments(of run: Run) -> [Segment] {
+        var result: [Segment] = []
+        for ref in run.refs {
+            let inSession = session.contains(ref)
+            if let last = result.last, last.inSession == inSession {
+                result[result.count - 1] = Segment(id: last.id, refs: last.refs + [ref], inSession: inSession)
+            } else {
+                result.append(Segment(id: run.id * 100 + result.count, refs: [ref], inSession: inSession))
+            }
+        }
+        return result
+    }
+
+    private func text(for refs: [Mushaf.Ref], in surah: Surah) -> AttributedString {
+        var result = AttributedString()
+        for ref in refs {
+            guard let verse = surah.verses.first(where: { $0.id == ref.ayah }) else { continue }
+            var part = AttributedString(verse.text + " \u{FD3F}" + Mushaf.arabicNumber(ref.ayah) + "\u{FD3E} ")
+            part.foregroundColor = DesignTokens.ink
+            if ref == now {
+                part.backgroundColor = DesignTokens.accent.opacity(0.22)
+            } else if session.contains(ref) {
+                part.backgroundColor = DesignTokens.accentTint
+            }
+            result += part
+        }
+        return result
     }
 }
 

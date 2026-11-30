@@ -646,6 +646,11 @@ struct SettingsView: View {
                         destination: URL(string: "https://tanzil.net")!
                     )
                     attributionLink(
+                        "settings.about_pages",
+                        credit: "Tanzil Quran metadata · CC BY 3.0",
+                        destination: URL(string: "https://tanzil.net/docs/quran_metadata")!
+                    )
+                    attributionLink(
                         "settings.about_translation",
                         credit: TranslationText.credit,
                         destination: URL(string: "https://quranenc.com/en/browse/english_saheeh")!

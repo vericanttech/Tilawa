@@ -66,6 +66,7 @@
 "settings.about_quran" = "نص القرآن";
 "settings.about_uthmanic" = "%@ · الرسم العثماني برواية حفص";
 "settings.about_transliteration" = "النقل الصوتي";
+"settings.about_pages" = "أرقام صفحات المصحف";
 "settings.about_translation" = "معاني القرآن بالإنجليزية";
 "settings.about_made_with" = "صُنع باهتمام للمجتمع المسلم";
 
@@ -75,3 +76,5 @@
 "surah_card.progress" = "التقدم";
 "surah_card.of_ayahs" = "%d من %d آيات";
 "surah_card.up_next_ayah" = "التالي — آية %d";
+"mushaf.page" = "صفحة";
+"mushaf.hint" = "موضعك في صفحة المصحف. اضغط لرؤية الصفحة كاملة.";
