@@ -23,6 +23,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
+import androidx.compose.foundation.ScrollState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -121,7 +127,14 @@ fun MushafPageSheet(
     now: Mushaf.Ref?,
     dismiss: () -> Unit,
 ) {
-    val refs = Mushaf.refs(page, quran)
+    // The page on screen: the reading's page, or another of this session's pages.
+    var shown by remember { mutableIntStateOf(page) }
+    val sessionPages = remember(session) {
+        val first = session.minOrNull()
+        val last = session.maxOrNull()
+        if (first == null || last == null) page..page else Mushaf.page(first.surah, first.ayah)..Mushaf.page(last.surah, last.ayah)
+    }
+    val refs = Mushaf.refs(shown, quran)
     // Runs of verses from the same surah.
     val runs = refs.fold(mutableListOf<MutableList<Mushaf.Ref>>()) { acc, ref ->
         if (acc.lastOrNull()?.firstOrNull()?.surah == ref.surah) acc.last() += ref else acc += mutableListOf(ref)
@@ -134,10 +147,10 @@ fun MushafPageSheet(
         contentColor = T.Ink,
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp)) {
-            Text("Page $page · Juz ${Mushaf.juz(page)}", color = T.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text("Page $shown · Juz ${Mushaf.juz(shown)}", color = T.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(12.dp))
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                Modifier.verticalScroll(remember(shown) { ScrollState(0) }).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -179,7 +192,20 @@ fun MushafPageSheet(
                     }
                     }
                 }
-                Text("$page", color = T.Muted, fontSize = 12.sp)
+                Text("$shown", color = T.Muted, fontSize = 12.sp)
+                // The session goes on to another page: turn to it.
+                if (sessionPages.first != sessionPages.last) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (shown > sessionPages.first) SoftButton("Previous page", Modifier.weight(1f).height(46.dp)) { shown -= 1 }
+                        if (shown < sessionPages.last) {
+                            Button(
+                                onClick = { shown += 1 }, shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = T.Accent, contentColor = Color.White),
+                                modifier = Modifier.weight(1f).height(46.dp),
+                            ) { Text("Next page · ${shown + 1}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+                        }
+                    }
+                }
                 Text("The verses you’re reading are marked. The rest of the page opens as you read on.", color = T.Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
             }
         }

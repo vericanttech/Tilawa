@@ -20,6 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -62,12 +64,15 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean 
 
 @Composable
 fun SoftButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Button(
+    // Outlined in the accent: same size and type as the primary button beside it, and clearly active
+    // (a pale fill read as disabled).
+    OutlinedButton(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = T.AccentTint, contentColor = T.OnAccentTint),
+        border = BorderStroke(1.5.dp, T.Accent),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = T.Paper, contentColor = T.Accent),
         modifier = modifier.height(56.dp),
-    ) { Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
+    ) { Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
 }
 
 @Composable
