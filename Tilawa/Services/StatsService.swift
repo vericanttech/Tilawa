@@ -184,8 +184,7 @@ final class StatsService {
 
 // MARK: - Wird
 
-/// Wird (الورد) rules: what's due today, how far the person got, and recording reading.
-/// Same behaviour as the Android `Wird` object.
+/// Wird (الورد) rules for availability, progress, and recording reading.
 enum Wird {
     /// Free users keep one wird; more is Tilawa Plus.
     static let freeLimit = 1
@@ -215,8 +214,8 @@ enum Wird {
         state.isPro ? state.wird : Array(state.wird.prefix(freeLimit))
     }
 
-    static func dueToday(_ state: AppState, now: Date = Date()) -> [WirdItem] {
-        activeItems(state).filter { $0.isDue(on: now) }
+    static func available(_ state: AppState, now: Date = Date()) -> [WirdItem] {
+        activeItems(state).filter { $0.isAvailable(at: now) }
     }
 
     /// Highest ayah read today for `item`; 0 if not started.
@@ -229,9 +228,9 @@ enum Wird {
         upTo(state, item, now: now) >= surah.totalVerses
     }
 
-    /// The wird pauses read right now: the first one due today that isn't finished, in list order.
+    /// The first available wird that isn't finished, in list order.
     static func current(_ state: AppState, quran: QuranService = .shared, now: Date = Date()) -> WirdItem? {
-        dueToday(state, now: now).first { item in
+        available(state, now: now).first { item in
             guard let surah = quran.surah(id: item.surahId) else { return false }
             return !isFinished(state, item, surah: surah, now: now)
         }

@@ -11,7 +11,6 @@ struct OnboardingView: View {
     @State private var step = 0
     @State private var showPicker = false
     @State private var simulatorAlert = false
-    @State private var pauseLength: PauseLength = .medium
 
     private let quran = QuranService.shared
 
@@ -407,24 +406,14 @@ struct OnboardingView: View {
                         .frame(minHeight: 44)
                 }
 
-                if appState.state.goal != .review {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("How long is each reading?")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(DesignTokens.ink)
-                        TilawaSegmented(
-                            options: PauseLength.allCases.map { ($0, $0.label) },
-                            selection: Binding(
-                                get: { pauseLength },
-                                set: {
-                                    pauseLength = $0
-                                    appState.state.readingSpeed = $0.speed
-                                }
-                            )
-                        )
-                    }
-                    .padding(.top, 8)
+                VStack(alignment: .leading, spacing: 10) {
+                    let lang = appState.state.language
+                    Text(Localization.L("reading.session_length", lang))
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(DesignTokens.ink)
+                    ReadingSessionLengthPicker(length: $appState.state.readingSessionLength, language: lang)
                 }
+                .padding(.top, 8)
             }
         }
     }
@@ -542,27 +531,6 @@ struct SuggestedSurah: Identifiable {
     ]
 
     static let library: [Int] = [67, 1, 36, 18, 55, 56, 112, 113, 114]
-}
-
-/// Pause length choice in onboarding, mapped onto the existing reading-speed setting.
-enum PauseLength: CaseIterable, Hashable {
-    case short, medium, long
-
-    var label: String {
-        switch self {
-        case .short: return "Shorter"
-        case .medium: return "Normal"
-        case .long: return "Longer"
-        }
-    }
-
-    var speed: ReadingSpeed {
-        switch self {
-        case .short: return .fast
-        case .medium: return .normal
-        case .long: return .slow
-        }
-    }
 }
 
 /// Arch shape (rounded top) used for the welcome illustration.

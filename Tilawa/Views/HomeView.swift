@@ -17,21 +17,33 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 20) {
-                header
-                if Features.appPausing && remainingSeconds > 0 { unlockBanner }
-                // A wird due today comes first: it's what pauses read today.
-                let wirdDue = !Wird.dueToday(appState.state).isEmpty
-                if wirdDue { WirdCard(appState: appState, shield: shield) { showingWirdSheet = true } }
-                if let surah { nowCard(surah) }
-                if !wirdDue { WirdCard(appState: appState, shield: shield) { showingWirdSheet = true } }
-                ReminderCard(appState: appState)
-                weekCard
-                if Features.appPausing { appsCard }
+            TimelineView(.everyMinute) { context in
+                let items = Wird.activeItems(appState.state)
+                let due = Wird.available(appState.state, now: context.date)
+                let untimed = items.filter { $0.remindAt == nil }
+
+                VStack(alignment: .leading, spacing: 20) {
+                    header
+                    if Features.appPausing && remainingSeconds > 0 { unlockBanner }
+                    if !due.isEmpty {
+                        WirdCard(appState: appState, shield: shield, items: due, now: context.date) {
+                            showingWirdSheet = true
+                        }
+                    }
+                    if let surah { nowCard(surah) }
+                    if due.isEmpty && (items.isEmpty || !untimed.isEmpty) {
+                        WirdCard(appState: appState, shield: shield, items: untimed, now: context.date) {
+                            showingWirdSheet = true
+                        }
+                    }
+                    ReminderCard(appState: appState)
+                    weekCard
+                    if Features.appPausing { appsCard }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 32)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
-            .padding(.bottom, 32)
         }
         .background(DesignTokens.mist.ignoresSafeArea())
         .familyActivityPicker(isPresented: $showingPicker, selection: $shield.selection)
@@ -325,13 +337,13 @@ struct HomeView: View {
 struct WirdCard: View {
     @ObservedObject var appState: AppStateStore
     @ObservedObject var shield: ShieldService
+    let items: [WirdItem]
+    let now: Date
     let onSetUp: () -> Void
 
     private let quran = QuranService.shared
 
     var body: some View {
-        let state = appState.state
-        let items = Wird.activeItems(state)
         if items.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Overline(text: "My wird")
@@ -348,7 +360,7 @@ struct WirdCard: View {
             }
             .card()
         } else {
-            let due = Wird.dueToday(state)
+            let due = items.filter { $0.isAvailable(at: now) }
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Overline(text: due.isEmpty ? "My wird" : "Today’s wird")
@@ -376,7 +388,7 @@ struct WirdCard: View {
     }
 
     private func nothingDue(_ items: [WirdItem]) -> some View {
-        let next = items.compactMap { item in Wird.nextDueDay(item).map { (item, $0) } }.min { $0.1 < $1.1 }
+        let next = items.compactMap { item in Wird.nextDueDay(item, from: now).map { (item, $0) } }.min { $0.1 < $1.1 }
         return VStack(alignment: .leading, spacing: 2) {
             Text("Nothing due today")
                 .font(.system(size: 17, weight: .semibold))
@@ -393,7 +405,7 @@ struct WirdCard: View {
     @ViewBuilder
     private func row(_ item: WirdItem) -> some View {
         if let surah = quran.surah(id: item.surahId) {
-            let upTo = min(Wird.upTo(appState.state, item), surah.totalVerses)
+            let upTo = min(Wird.upTo(appState.state, item, now: now), surah.totalVerses)
             let done = upTo >= surah.totalVerses
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -439,7 +451,7 @@ struct WirdCard: View {
 
     private func dayName(_ date: Date) -> String {
         let cal = Calendar.current
-        let today = cal.startOfDay(for: Date())
+        let today = cal.startOfDay(for: now)
         if cal.dateComponents([.day], from: today, to: date).day == 1 { return "tomorrow" }
         return WirdItem.dayName(WirdItem.weekday(of: date))
     }
@@ -749,7 +761,7 @@ struct WirdEditorSheet: View {
                             .tint(DesignTokens.accent)
                         Spacer()
                     }
-                    Text("A reminder at this time on its days, as well as your regular ones.")
+                    Text("This wird appears on Today and sends a reminder at the time you choose.")
                         .font(.system(size: 13))
                         .foregroundColor(DesignTokens.muted)
                         .fixedSize(horizontal: false, vertical: true)

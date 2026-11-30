@@ -22,7 +22,7 @@ final class ShieldService: ObservableObject {
     }
 
     /// Named store so DeviceActivity schedule can control when it is enforced.
-    let store = ManagedSettingsStore(named: ManagedSettingsStore.Name("tilawa.shield"))
+    lazy var store = ManagedSettingsStore(named: ManagedSettingsStore.Name("tilawa.shield"))
 
     @Published var isAuthorized = false
     @Published var selection = FamilyActivitySelection()
@@ -61,7 +61,7 @@ final class ShieldService: ObservableObject {
     private let activityName = DeviceActivityName("tilawa.blocking")
     /// Used for the "unlock window" schedule: interval from now to now+10min; extension re-locks in intervalDidEnd.
     private let relockActivityName = DeviceActivityName("tilawa.relock")
-    private let center = DeviceActivityCenter()
+    private lazy var center = DeviceActivityCenter()
 
     /// Full-day schedule: blocking active from 00:00 to 23:59, repeats daily.
     private var fullDaySchedule: DeviceActivitySchedule {
@@ -76,7 +76,7 @@ final class ShieldService: ObservableObject {
     private let logPrefix = "[Tilawa Shield]"
 
     init() {
-        loadSelection()
+        if Features.appPausing { loadSelection() }
     }
 
     func requestAuthorization() async {

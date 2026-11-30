@@ -225,6 +225,21 @@ struct TilawaSegmented<T: Hashable>: View {
     }
 }
 
+struct ReadingSessionLengthPicker: View {
+    @Binding var length: ReadingSessionLength
+    let language: Language
+
+    var body: some View {
+        let format = Localization.L("reading.session_minutes", language)
+        TilawaSegmented(
+            options: ReadingSessionLength.allCases.map { ($0, String(format: format, $0.rawValue)) },
+            selection: $length
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Localization.L("reading.session_length", language))
+    }
+}
+
 /// Small numbered verse badge.
 struct VerseBadge: View {
     let number: Int
@@ -270,7 +285,7 @@ enum TranslationText {
             version = String(info[match].dropFirst().dropLast())
             if let dash = version.range(of: "-csv") { version = String(version[..<dash.lowerBound]) }
         }
-        return "English meanings: Saheeh International, by Noor International Center, from QuranEnc.com \(version)"
+        return "Saheeh International, by Noor International Center, from QuranEnc.com \(version)"
             .trimmingCharacters(in: .whitespaces)
     }()
 }

@@ -110,6 +110,7 @@ struct TilawaApp: App {
             }
             .onAppear {
                 quran.load()
+                appState.updateReadingWidget()
                 if appState.state.hasCompletedOnboarding && !hasRequestedAuth {
                     hasRequestedAuth = true
                     Task {
@@ -132,6 +133,13 @@ struct TilawaApp: App {
                 if Features.appPausing && !inUnlockWindow {
                     shield.startFullDayMonitoring()
                 }
+            }
+            .onOpenURL { url in
+                guard url == ReadingWidgetSnapshot.url else { return }
+                guard !shield.userRequestedReadingGate && !shield.showingCompletion else { return }
+                appState.gateWird = .none
+                shield.skipGateAfterAddingApps = false
+                shield.userRequestedReadingGate = true
             }
             .onChange(of: scenePhase) { newValue in
                 if newValue == .active {

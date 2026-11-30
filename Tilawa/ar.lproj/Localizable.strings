@@ -42,11 +42,12 @@
 "settings.settings" = "الإعدادات";
 "settings.language" = "اللغة";
 "settings.reading" = "القراءة";
-"settings.reading_speed" = "سرعة القراءة";
-"settings.reading_speed_subtitle" = "يحدد الحد الأدنى للوقت لكل مقطع";
-"settings.slow" = "بطيء";
-"settings.normal" = "عادي";
-"settings.fast" = "سريع";
+"reading.session_length" = "مدة جلسة القراءة";
+"reading.session_length_subtitle" = "حدّد مدة مستهدفة لكل جلسة. يمكنك إنهاء القراءة متى شئت.";
+"reading.session_minutes" = "%d د";
+"reading.session_remaining" = "الوقت المتبقي في الجلسة: %@";
+"reading.session_goal_reached" = "حقّقت هدف الجلسة";
+"settings.reading_preview" = "معاينة القراءة";
 "settings.show_transliteration" = "إظهار الترجمة الصوتية";
 "settings.transliteration_subtitle" = "دليل النطق بالأحرف اللاتينية تحت العربية";
 "settings.guarded_apps" = "التطبيقات المحمية";
@@ -61,9 +62,11 @@
 "settings.reset_confirm_message" = "سيتم مسح سلسلتك وعدد الآيات. سورتك والتطبيقات المحمية تبقى كما هي.";
 "settings.privacy_policy" = "سياسة الخصوصية";
 "settings.version_format" = "الإصدار %@";
-"settings.about_quran_from" = "نص القرآن من ";
-"settings.about_uthmanic" = " · خط عثمان حفص";
-"settings.about_transliteration_from" = "الترجمة الصوتية من ";
+"settings.about" = "حول التطبيق";
+"settings.about_quran" = "نص القرآن";
+"settings.about_uthmanic" = "%@ · الرسم العثماني برواية حفص";
+"settings.about_transliteration" = "النقل الصوتي";
+"settings.about_translation" = "معاني القرآن بالإنجليزية";
 "settings.about_made_with" = "صُنع باهتمام للمجتمع المسلم";
 
 /* Surah card */

@@ -15,19 +15,12 @@ enum Language: String, Codable, CaseIterable {
     }
 }
 
-enum ReadingSpeed: String, Codable, CaseIterable {
-    case slow   // 0.85 sec/word
-    case normal // 0.65 sec/word (default)
-    case fast   // 0.45 sec/word
+enum ReadingSessionLength: Int, Codable, CaseIterable {
+    case twoMinutes = 2
+    case fiveMinutes = 5
+    case tenMinutes = 10
 
-    /// Multiplier for SECONDS_PER_WORD (higher = slower reading).
-    var secondsPerWordMultiplier: Double {
-        switch self {
-        case .slow: return 0.85
-        case .normal: return 0.65
-        case .fast: return 0.45
-        }
-    }
+    var seconds: Int { rawValue * 60 }
 }
 
 /// Why the person uses Tilawa. Chosen in onboarding, changeable in Settings.
@@ -124,7 +117,7 @@ struct WirdItem: Codable, Equatable, Identifiable {
     /// Every N days from `startDay` (1 = every day); 0 means use `weekdays`.
     var everyDays: Int = 0
     var startDay: Date = Calendar.current.startOfDay(for: Date())
-    /// Minutes after midnight for its own reminder on its days (e.g. 540 = 9:00); nil = only the regular reminders.
+    /// Local time when the wird becomes available and sends its reminder. Nil means available all day.
     var remindAt: Int? = nil
 
     /// "9:00 AM".
@@ -157,6 +150,21 @@ struct WirdItem: Codable, Equatable, Identifiable {
             return diff >= 0 && diff % everyDays == 0
         }
         return weekdays.contains(Self.weekday(of: day))
+    }
+
+    func scheduledTime(on day: Date, calendar: Calendar = .current) -> Date? {
+        guard let minutes = remindAt, (0..<(24 * 60)).contains(minutes) else { return nil }
+        guard let time = calendar.date(
+            bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day,
+            matchingPolicy: .nextTime, repeatedTimePolicy: .first
+        ), calendar.isDate(time, inSameDayAs: day) else { return nil }
+        return time
+    }
+
+    func isAvailable(at date: Date) -> Bool {
+        guard isDue(on: date) else { return false }
+        guard remindAt != nil else { return true }
+        return scheduledTime(on: date).map { $0 <= date } ?? false
     }
 
     static func dayName(_ weekday: Int) -> String {
@@ -196,7 +204,7 @@ struct AppState: Codable {
     var isFirstLaunch: Bool = true
 
     var language: Language = .english
-    var readingSpeed: ReadingSpeed = .normal
+    var readingSessionLength: ReadingSessionLength = .twoMinutes
     var showTransliteration: Bool = true
     /// Secondary lines under the main text (the one matching `readIn` is always shown).
     var showArabic: Bool = true
@@ -233,7 +241,7 @@ struct AppState: Codable {
     // Decode tolerantly so state saved by older app versions (without the new keys) still loads.
     private enum CodingKeys: String, CodingKey {
         case selectedSurahId, currentChunkIndex, totalAyahsRead, todayAyahsRead, lastReadDate,
-             streakDays, longestStreak, isFirstLaunch, language, readingSpeed, showTransliteration,
+             streakDays, longestStreak, isFirstLaunch, language, readingSessionLength, showTransliteration,
              hasCompletedOnboarding, goal, readIn, showArabic, showMeaning,
              timesThroughSurah, surahsCompleted,
              reviewItems, totalReviews, dailyAyahs,
@@ -256,7 +264,10 @@ struct AppState: Codable {
         longestStreak = try c.decodeIfPresent(Int.self, forKey: .longestStreak) ?? streakDays
         isFirstLaunch = try c.decodeIfPresent(Bool.self, forKey: .isFirstLaunch) ?? d.isFirstLaunch
         language = try c.decodeIfPresent(Language.self, forKey: .language) ?? d.language
-        readingSpeed = try c.decodeIfPresent(ReadingSpeed.self, forKey: .readingSpeed) ?? d.readingSpeed
+        if let minutes = try c.decodeIfPresent(Int.self, forKey: .readingSessionLength),
+           let length = ReadingSessionLength(rawValue: minutes) {
+            readingSessionLength = length
+        }
         showTransliteration = try c.decodeIfPresent(Bool.self, forKey: .showTransliteration) ?? d.showTransliteration
         // Existing users (who already used the old app) skip onboarding.
         hasCompletedOnboarding = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedOnboarding) ?? !isFirstLaunch

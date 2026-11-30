@@ -42,11 +42,12 @@
 "settings.settings" = "Réglages";
 "settings.language" = "Langue";
 "settings.reading" = "Lecture";
-"settings.reading_speed" = "Vitesse de lecture";
-"settings.reading_speed_subtitle" = "Définit le temps minimum par passage";
-"settings.slow" = "Lent";
-"settings.normal" = "Normal";
-"settings.fast" = "Rapide";
+"reading.session_length" = "Durée de lecture";
+"reading.session_length_subtitle" = "Fixez un objectif de durée pour chaque séance. Vous pouvez terminer quand vous le souhaitez.";
+"reading.session_minutes" = "%d min";
+"reading.session_remaining" = "%@ restantes dans cette séance";
+"reading.session_goal_reached" = "Objectif de la séance atteint";
+"settings.reading_preview" = "Aperçu de lecture";
 "settings.show_transliteration" = "Afficher la translittération";
 "settings.transliteration_subtitle" = "Guide de prononciation en latin sous l'arabe";
 "settings.guarded_apps" = "Apps protégées";
@@ -61,9 +62,11 @@
 "settings.reset_confirm_message" = "Votre série et votre nombre d'âyahs seront effacés. Votre sourate et vos apps protégées restent inchangés.";
 "settings.privacy_policy" = "Politique de confidentialité";
 "settings.version_format" = "Version %@";
-"settings.about_quran_from" = "Texte du Coran : ";
-"settings.about_uthmanic" = " · Script Uthmanic Hafs";
-"settings.about_transliteration_from" = "Transliteration : ";
+"settings.about" = "À propos";
+"settings.about_quran" = "Texte du Coran";
+"settings.about_uthmanic" = "%@ · Écriture othmanienne, lecture Hafs";
+"settings.about_transliteration" = "Translittération";
+"settings.about_translation" = "Traduction anglaise";
 "settings.about_made_with" = "Fait avec soin pour la communauté musulmane";
 
 /* Surah card */

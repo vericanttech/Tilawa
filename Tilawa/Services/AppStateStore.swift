@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import UserNotifications
+import WidgetKit
 
 @MainActor
 final class AppStateStore: ObservableObject {
@@ -9,6 +10,13 @@ final class AppStateStore: ObservableObject {
             StatsService.shared.saveState(state)
             ShieldContext.write(from: state)
             if oldValue.reminderKey != state.reminderKey { rescheduleReminders() }
+            if oldValue.hasCompletedOnboarding != state.hasCompletedOnboarding ||
+                oldValue.selectedSurahId != state.selectedSurahId ||
+                oldValue.currentChunkIndex != state.currentChunkIndex ||
+                oldValue.readIn != state.readIn ||
+                oldValue.goal != state.goal {
+                updateReadingWidget()
+            }
         }
     }
 
@@ -92,6 +100,36 @@ final class AppStateStore: ObservableObject {
 
     private var quran: QuranService { QuranService.shared }
 
+    func updateReadingWidget() {
+        var snapshot: ReadingWidgetSnapshot?
+        if state.hasCompletedOnboarding {
+            if quran.surahs.isEmpty { quran.load() }
+            if let surah = quran.surah(id: state.selectedSurahId) {
+                let isReview = state.goal == .review
+                let verses = isReview ? [] : (firstSegment(wirdId: nil)?.verses ?? [])
+                let ayahs = verses.prefix(3).map { verse in
+                    if state.readIn == .transliteration {
+                        return ReadingWidgetSnapshot.Ayah(id: verse.id, text: verse.transliteration, isArabic: false)
+                    }
+                    if state.readIn == .english, let translation = verse.translation {
+                        return ReadingWidgetSnapshot.Ayah(id: verse.id, text: translation, isArabic: false)
+                    }
+                    return ReadingWidgetSnapshot.Ayah(id: verse.id, text: verse.text, isArabic: true)
+                }
+                snapshot = ReadingWidgetSnapshot(
+                    surahName: surah.name, surahNumber: surah.id, ayahs: ayahs, isReview: isReview
+                )
+            }
+        }
+        do {
+            if try ReadingWidgetSnapshot.save(snapshot) {
+                WidgetCenter.shared.reloadTimelines(ofKind: ReadingWidgetSnapshot.kind)
+            }
+        } catch {
+            print("Tilawa: failed to update the reading widget: \(error)")
+        }
+    }
+
     /// The first page of a pause.
     func firstSegment(wirdId: Int?) -> ReadingSegment? {
         if let wirdId, let page = wirdSegment(wirdId, after: nil) { return page }
@@ -104,7 +142,7 @@ final class AppStateStore: ObservableObject {
         let lastId = after.verses.last?.id ?? 0
         if let wirdId = after.wirdId {
             if let page = wirdSegment(wirdId, after: lastId) { return page }
-            for item in Wird.dueToday(state) where item.id != wirdId {
+            for item in Wird.available(state) where item.id != wirdId {
                 if let page = wirdSegment(item.id, after: nil) { return page }
             }
         }
@@ -270,8 +308,8 @@ enum Reminders {
         for dayOffset in 0...daysAhead {
             guard let day = cal.date(byAdding: .day, value: dayOffset, to: cal.startOfDay(for: now)) else { continue }
             for item in Wird.activeItems(state) where item.isDue(on: day) {
-                guard let minutes = item.remindAt, let surah = quran.surah(id: item.surahId),
-                      let time = cal.date(byAdding: .minute, value: minutes, to: day),
+                guard let time = item.scheduledTime(on: day, calendar: cal),
+                      let surah = quran.surah(id: item.surahId),
                       time > now, time < horizon else { continue }
                 let upTo = cal.isDate(day, inSameDayAs: now) ? Wird.upTo(state, item, now: now) : 0
                 let verses = Wird.nextVerses(surah, after: upTo)
@@ -295,7 +333,7 @@ enum Reminders {
     /// Queued ahead, so today's wird starts from today's progress and later days from the beginning.
     static func content(state: AppState, at time: Date, now: Date, quran: QuranService) -> UNMutableNotificationContent? {
         let sameDay = Calendar.current.isDate(time, inSameDayAs: now)
-        for item in Wird.activeItems(state) where item.isDue(on: time) {
+        for item in Wird.available(state, now: time) {
             guard let surah = quran.surah(id: item.surahId) else { continue }
             let upTo = sameDay ? Wird.upTo(state, item, now: now) : 0
             let verses = Wird.nextVerses(surah, after: upTo)
@@ -363,7 +401,7 @@ enum ShieldContext {
 
     @MainActor
     static func write(from state: AppState) {
-        guard let defaults = UserDefaults(suiteName: suite) else { return }
+        guard Features.appPausing, let defaults = UserDefaults(suiteName: suite) else { return }
         defaults.set(state.goal.rawValue, forKey: goalKey)
         let quran = QuranService.shared
         if quran.surahs.isEmpty { quran.load() }

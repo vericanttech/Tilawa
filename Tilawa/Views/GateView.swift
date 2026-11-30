@@ -71,7 +71,7 @@ struct DoneInfo: Equatable {
 
 // MARK: - Reading (Get familiar / Read with meaning / a wird)
 
-/// A reading pause, one page at a time. After the first page, "Keep reading" turns to the next one
+/// A reading session, one page at a time. "Keep reading" turns to the next one
 /// (the rest of a wird, the next wird due today, then the main surah), and every page read counts.
 struct ReadingView: View {
     @ObservedObject var appState: AppStateStore
@@ -80,18 +80,13 @@ struct ReadingView: View {
     let onFinish: (DoneInfo) -> Void
 
     @State private var page: ReadingSegment?
-    /// Pages already counted in this pause, and surahs finished along the way.
+    /// Pages already counted in this session, and surahs finished along the way.
     @State private var read: [ReadingSegment] = []
     @State private var finished: [String] = []
-    @State private var next: ReadingSegment?
-    @State private var duration: Int = 18
-    @State private var elapsed: Int = 0
-    @State private var timer: Timer?
     @State private var showingTextSettings = false
 
     private var verses: [Verse] { page?.verses ?? [] }
     private var surah: Surah? { page?.surah }
-    private var isReady: Bool { elapsed >= duration }
     private var sessionCount: Int { read.reduce(0) { $0 + $1.verses.count } }
 
     var body: some View {
@@ -126,23 +121,21 @@ struct ReadingView: View {
                     .padding(.top, 16)
                     .padding(.bottom, 24)
                 }
-                .onChange(of: page?.key) { _ in proxy.scrollTo("top", anchor: .top) }
+                .onChange(of: read.count) { _ in proxy.scrollTo("top", anchor: .top) }
             }
 
-            GateBottomBar(label: barLabel, detail: isReady ? rangeText : "\(rangeText) · \(timeLeft)") {
-                ThinProgress(value: duration > 0 ? Double(elapsed) / Double(duration) : 1)
-                bottomButtons
+            if let page {
+                GateBottomBar(label: barLabel, detail: rangeText) {
+                    ReadingSessionProgress(length: appState.state.readingSessionLength, language: appState.state.language)
+                    bottomButtons(for: page)
+                }
             }
         }
         .background(DesignTokens.paper.ignoresSafeArea())
         .overlay(alignment: .topTrailing) { ZStack(alignment: .topTrailing) { textSettingsOverlay } }
         .onAppear {
-            if page == nil { show(appState.firstSegment(wirdId: wirdId)) }
+            if page == nil { page = appState.firstSegment(wirdId: wirdId) }
         }
-        .onChange(of: isReady) { ready in
-            if ready, let page { next = appState.nextSegment(after: page) }
-        }
-        .onDisappear { timer?.invalidate(); timer = nil }
     }
 
     private var barLabel: String {
@@ -151,31 +144,24 @@ struct ReadingView: View {
     }
 
     @ViewBuilder
-    private var bottomButtons: some View {
-        if isReady, let next, let surah, let page {
+    private func bottomButtons(for page: ReadingSegment) -> some View {
+        if let next = appState.nextSegment(after: page) {
             HStack(spacing: 10) {
-                Button(next.surah.id != surah.id ? "Next: \(next.surah.name)" : "Keep reading") {
+                Button(next.surah.id != page.surah.id ? "Next: \(next.surah.name)" : "Keep reading") {
                     recordCurrent()
-                    show(appState.nextSegment(after: page))
+                    if let following = appState.nextSegment(after: page) {
+                        self.page = following
+                    } else {
+                        end()
+                    }
                 }
                 .buttonStyle(SoftButtonStyle())
                 Button("Done") { recordCurrent(); end() }
                     .buttonStyle(PrimaryButtonStyle())
             }
-        } else if isReady {
+        } else {
             Button(read.isEmpty ? "Done reading" : "Done") { recordCurrent(); end() }
                 .buttonStyle(PrimaryButtonStyle())
-        } else if !read.isEmpty {
-            // Mid-page after reading more: stop here, counting only the pages finished.
-            HStack(spacing: 10) {
-                WaitLabel(text: "Reading…")
-                    .accessibilityLabel("Keep reading. \(duration - elapsed) seconds left")
-                Button("Stop here", action: end)
-                    .buttonStyle(SoftButtonStyle())
-            }
-        } else {
-            WaitLabel(text: "Reading…")
-                .accessibilityLabel("Keep reading. \(duration - elapsed) seconds left")
         }
     }
 
@@ -251,36 +237,6 @@ struct ReadingView: View {
             : "Ayahs \(first)–\(last) of \(surah.totalVerses)"
     }
 
-    private var timeLeft: String {
-        let s = max(0, duration - elapsed)
-        return String(format: "%d:%02d", s / 60, s % 60)
-    }
-
-    /// Shows `segment` and starts its reading timer.
-    private func show(_ segment: ReadingSegment?) {
-        page = segment
-        next = nil
-        guard let segment else {
-            duration = 0
-            elapsed = 0
-            return
-        }
-        let base = segment.verses.reduce(0) { $0 + $1.durationSeconds }
-        let scale = appState.state.readingSpeed.secondsPerWordMultiplier / ReadingSpeed.normal.secondsPerWordMultiplier
-        // Reading the meaning as well takes longer.
-        let meaningExtra = appState.state.goal == .meaning ? 1.6 : 1.0
-        duration = max(5, Int((Double(base) * scale * meaningExtra).rounded()))
-        elapsed = 0
-        timer?.invalidate()
-        let t = Timer(timeInterval: 1, repeats: true) { _ in
-            DispatchQueue.main.async {
-                if elapsed < duration { elapsed += 1 }
-            }
-        }
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
-    }
-
     private func recordCurrent() {
         guard let page else { return }
         if let name = appState.recordSegment(page) { finished.append(name) }
@@ -288,7 +244,6 @@ struct ReadingView: View {
     }
 
     private func end() {
-        timer?.invalidate()
         if let info = appState.doneInfo(read: read, finished: finished) {
             onFinish(info)
         } else {
@@ -372,16 +327,42 @@ struct ThinProgress: View {
     }
 }
 
-/// Calm stand-in for the button while the minimum reading time runs.
-struct WaitLabel: View {
-    let text: String
+private struct ReadingSessionProgress: View {
+    let length: ReadingSessionLength
+    let language: Language
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var elapsed: TimeInterval = 0
+    @State private var resumedAt: TimeInterval?
+
     var body: some View {
-        Text(text)
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundColor(DesignTokens.accent)
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .background(RoundedRectangle(cornerRadius: DesignTokens.radiusLg, style: .continuous).fill(DesignTokens.accentTint))
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            let spent = elapsed + (resumedAt.map { ProcessInfo.processInfo.systemUptime - $0 } ?? 0)
+            let remaining = max(0, length.seconds - Int(spent))
+            let time = String(format: "%d:%02d", remaining / 60, remaining % 60)
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(remaining == 0
+                     ? Localization.L("reading.session_goal_reached", language)
+                     : String(format: Localization.L("reading.session_remaining", language), time))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(remaining == 0 ? DesignTokens.accent : DesignTokens.muted)
+                    .monospacedDigit()
+                ThinProgress(value: spent / Double(length.seconds))
+            }
+        }
+        .onAppear { setRunning(scenePhase == .active) }
+        .onChange(of: scenePhase) { setRunning($0 == .active) }
+        .onDisappear { setRunning(false) }
+    }
+
+    private func setRunning(_ running: Bool) {
+        let now = ProcessInfo.processInfo.systemUptime
+        if running {
+            if resumedAt == nil { resumedAt = now }
+        } else if let start = resumedAt {
+            elapsed += now - start
+            resumedAt = nil
+        }
     }
 }
 
@@ -563,9 +544,6 @@ struct RecallView: View {
     @State private var verse: Verse?
     @State private var stage = 0
     @State private var revealed = false
-    @State private var elapsed = 0
-    @State private var minimum = 5
-    @State private var timer: Timer?
     /// Verses reviewed in this sitting (id, recalled), and whether the current one is already marked.
     @State private var reviewed: [(id: Int, recalled: Bool)] = []
     @State private var marked = false
@@ -628,6 +606,7 @@ struct RecallView: View {
             }
 
             GateBottomBar(label: barLabel, detail: verse.map { "Ayah \($0.id) of \(surah?.totalVerses ?? 0)" } ?? "") {
+                ReadingSessionProgress(length: appState.state.readingSessionLength, language: appState.state.language)
                 actions
                 if Features.appPausing {
                     Text("Your app opens either way")
@@ -638,7 +617,6 @@ struct RecallView: View {
         }
         .background(DesignTokens.paper.ignoresSafeArea())
         .onAppear(perform: start)
-        .onDisappear { timer?.invalidate(); timer = nil }
     }
 
     private var barLabel: String {
@@ -690,8 +668,6 @@ struct RecallView: View {
                 Button("I knew it") { mark(recalled: true) }
                     .buttonStyle(PrimaryButtonStyle())
             }
-        } else if elapsed < minimum {
-            WaitLabel(text: "Take your time · \(max(0, minimum - elapsed))s")
         } else {
             VStack(spacing: 4) {
                 nextOrDone(recalled: !revealed)
@@ -733,23 +709,11 @@ struct RecallView: View {
         show(next)
     }
 
-    /// Shows `next` and starts its timer.
     private func show(_ next: Verse) {
         marked = false
         verse = next
         stage = StatsService.shared.reviewStage(for: next.id, state: appState.state)
         revealed = false
-        elapsed = 0
-        let scale = appState.state.readingSpeed.secondsPerWordMultiplier / ReadingSpeed.normal.secondsPerWordMultiplier
-        minimum = stage == 3 ? 0 : max(5, Int((Double(next.durationSeconds) * scale).rounded()))
-        timer?.invalidate()
-        let t = Timer(timeInterval: 1, repeats: true) { _ in
-            DispatchQueue.main.async {
-                if elapsed < minimum { elapsed += 1 }
-            }
-        }
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
     }
 
     /// Records the current verse, once.
@@ -771,7 +735,6 @@ struct RecallView: View {
     }
 
     private func end() {
-        timer?.invalidate()
         guard let surah, let last = reviewed.last else { onClose(); return }
         let strong = StatsService.shared.strongVerseCount(in: surah, state: appState.state)
         let upcoming = appState.state.reviewItems

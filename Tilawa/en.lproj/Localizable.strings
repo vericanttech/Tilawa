@@ -42,11 +42,12 @@
 "settings.settings" = "Settings";
 "settings.language" = "Language";
 "settings.reading" = "Reading";
-"settings.reading_speed" = "Reading speed";
-"settings.reading_speed_subtitle" = "Sets minimum time per chunk";
-"settings.slow" = "Slow";
-"settings.normal" = "Normal";
-"settings.fast" = "Fast";
+"reading.session_length" = "Reading session length";
+"reading.session_length_subtitle" = "Set a time goal for each session. You can finish whenever you’re ready.";
+"reading.session_minutes" = "%d min";
+"reading.session_remaining" = "%@ left in this session";
+"reading.session_goal_reached" = "Session goal reached";
+"settings.reading_preview" = "Reading preview";
 "settings.show_transliteration" = "Show transliteration";
 "settings.transliteration_subtitle" = "Latin pronunciation guide below Arabic";
 "settings.guarded_apps" = "Guarded apps";
@@ -61,9 +62,11 @@
 "settings.reset_confirm_message" = "Your streak and ayah count will be cleared. Your surah and guarded apps stay the same.";
 "settings.privacy_policy" = "Privacy Policy";
 "settings.version_format" = "Version %@";
-"settings.about_quran_from" = "Quran text from ";
-"settings.about_uthmanic" = " · Uthmanic Hafs script";
-"settings.about_transliteration_from" = "Transliteration from ";
+"settings.about" = "About";
+"settings.about_quran" = "Quran text";
+"settings.about_uthmanic" = "%@ · Uthmanic Hafs script";
+"settings.about_transliteration" = "Transliteration";
+"settings.about_translation" = "English meanings";
 "settings.about_made_with" = "Made with care for the Muslim community";
 
 /* Surah card */

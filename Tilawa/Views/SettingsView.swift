@@ -36,7 +36,7 @@ struct SettingsView: View {
                     }
                     languageSection
                     dataSection
-                    aboutCard
+                    aboutSection
                 }
                 .padding(.horizontal, DesignTokens.spacingXl)
                 .padding(.bottom, 32)
@@ -220,7 +220,7 @@ struct SettingsView: View {
                 Rectangle().fill(DesignTokens.cardBorder).frame(height: 1)
                 readInRows
                 Rectangle().fill(DesignTokens.cardBorder).frame(height: 1)
-                readingSpeedRow
+                readingSessionRow
             }
             .background(DesignTokens.cardBackground)
             .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusLg))
@@ -274,11 +274,8 @@ struct SettingsView: View {
                 Text("Read in")
                     .font(.system(size: 17))
                     .foregroundColor(DesignTokens.primaryText)
-                Text(readInSummary(readIn))
-                    .font(.system(size: 13))
-                    .foregroundColor(DesignTokens.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
                 ReadInPicker(selection: Binding(get: { appState.state.readIn }, set: { appState.state.readIn = $0 }), long: true)
+                readingPreview
             }
             .padding(DesignTokens.spacingL)
             if readIn != .arabic {
@@ -299,11 +296,25 @@ struct SettingsView: View {
         }
     }
 
-    private func readInSummary(_ readIn: ReadIn) -> String {
-        switch readIn {
-        case .arabic: return "The Arabic is shown large."
-        case .transliteration: return "For when you can’t read the Arabic script yet: Latin letters are shown large."
-        case .english: return "The English meaning is shown large."
+    @ViewBuilder
+    private var readingPreview: some View {
+        if let surah = QuranService.shared.surah(id: 108),
+           let verse = surah.verses.first(where: { $0.id == 2 }) {
+            VStack(spacing: DesignTokens.spacingM) {
+                HStack(spacing: DesignTokens.spacingS) {
+                    Text(Localization.L("settings.reading_preview", lang))
+                        .font(.caption.weight(.semibold))
+                    Spacer(minLength: 0)
+                    Text(surah.name)
+                        .font(.caption)
+                }
+                .foregroundStyle(DesignTokens.muted)
+
+                VerseMark(number: verse.id)
+                VerseLines(verse: verse, state: appState.state)
+            }
+            .padding(DesignTokens.spacingL)
+            .background(DesignTokens.paper, in: RoundedRectangle(cornerRadius: DesignTokens.radiusLg))
         }
     }
 
@@ -370,34 +381,30 @@ struct SettingsView: View {
         }
     }
 
-    private var readingSpeedRow: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.spacingM) {
+    private var readingSessionRow: some View {
+        let title = Localization.L("reading.session_length", lang)
+
+        return VStack(alignment: .leading, spacing: DesignTokens.spacingM) {
             HStack(spacing: DesignTokens.spacingM) {
-                Image(systemName: "clock")
+                Image(systemName: "timer")
                     .font(.system(size: 18))
-                    .foregroundColor(DesignTokens.ink)
+                    .foregroundColor(DesignTokens.accent)
                     .frame(width: 36, height: 36)
-                    .background(DesignTokens.gold.opacity(0.25))
-                    .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusMd))
+                    .background(DesignTokens.accentTint)
+                    .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusSm))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(Localization.L("settings.reading_speed", lang))
+                    Text(title)
                         .font(.system(size: 17))
                         .foregroundColor(DesignTokens.primaryText)
-                    Text(Localization.L("settings.reading_speed_subtitle", lang))
+                    Text(Localization.L("reading.session_length_subtitle", lang))
                         .font(Font.system(size: 13))
                         .foregroundColor(DesignTokens.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }
-            Picker("", selection: Binding(
-                get: { appState.state.readingSpeed },
-                set: { appState.state.readingSpeed = $0 }
-            )) {
-                Text(Localization.L("settings.slow", lang)).tag(ReadingSpeed.slow)
-                Text(Localization.L("settings.normal", lang)).tag(ReadingSpeed.normal)
-                Text(Localization.L("settings.fast", lang)).tag(ReadingSpeed.fast)
-            }
-            .pickerStyle(.segmented)
+            ReadingSessionLengthPicker(length: $appState.state.readingSessionLength, language: lang)
         }
         .padding(DesignTokens.spacingL)
     }
@@ -604,68 +611,91 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - About card
+    // MARK: - About
 
-    private var aboutCard: some View {
-        VStack(spacing: DesignTokens.spacingL) {
-            (Text("Tilaw").foregroundColor(DesignTokens.primaryText) + Text("a").foregroundColor(DesignTokens.gold))
-                .font(.system(size: 24))
-
-            Text(String(format: Localization.L("settings.version_format", lang), Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"))
-                .font(capsFont)
-                .tracking(0.22)
+    private var aboutSection: some View {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+        return VStack(alignment: .leading, spacing: DesignTokens.spacingM) {
+            Text(Localization.L("settings.about", lang))
+                .font(sectionLabelFont)
                 .textCase(.uppercase)
-                .foregroundColor(DesignTokens.secondaryText)
+                .foregroundStyle(DesignTokens.sectionLabel)
+                .accessibilityAddTraits(.isHeader)
 
-            Rectangle().fill(DesignTokens.cardBorder).frame(height: 1)
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: DesignTokens.spacingXs) {
+                    (Text("Tilaw").foregroundColor(DesignTokens.ink) + Text("a").foregroundColor(DesignTokens.accent))
+                        .font(.title2.weight(.semibold))
+                    Text(String(format: Localization.L("settings.version_format", lang), version))
+                        .font(.caption)
+                        .foregroundStyle(DesignTokens.muted)
+                }
+                .padding(DesignTokens.spacingL)
 
-            attributionText
+                Rectangle().fill(DesignTokens.hairline).frame(height: 1)
 
-            Rectangle().fill(DesignTokens.cardBorder).frame(height: 1)
+                VStack(alignment: .leading, spacing: DesignTokens.spacingM) {
+                    attributionLink(
+                        "settings.about_quran",
+                        credit: String(format: Localization.L("settings.about_uthmanic", lang), "quran-json"),
+                        destination: URL(string: "https://github.com/risan/quran-json")!
+                    )
+                    attributionLink(
+                        "settings.about_transliteration",
+                        credit: "tanzil.net",
+                        destination: URL(string: "https://tanzil.net")!
+                    )
+                    attributionLink(
+                        "settings.about_translation",
+                        credit: TranslationText.credit,
+                        destination: URL(string: "https://quranenc.com/en/browse/english_saheeh")!
+                    )
+                }
+                .padding(DesignTokens.spacingL)
 
-            Link(Localization.L("settings.privacy_policy", lang), destination: URL(string: "https://tilawa.app/privacy")!)
-                .font(.system(size: 15))
-                .foregroundColor(DesignTokens.gold)
-                .frame(maxWidth: .infinity)
-        }
-        .padding(DesignTokens.spacingXl)
-        .frame(maxWidth: .infinity)
-    }
+                Rectangle().fill(DesignTokens.hairline).frame(height: 1)
 
-    private var attributionText: some View {
-        let italic14 = Font.system(size: 14)
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(Localization.L("settings.about_quran_from", lang))
-                    .font(italic14)
-                    .foregroundColor(DesignTokens.secondaryText)
-                Link("quran-json", destination: URL(string: "https://github.com/risan/quran-json")!)
-                    .font(italic14)
-                    .foregroundColor(DesignTokens.gold)
-                Text(Localization.L("settings.about_uthmanic", lang))
-                    .font(italic14)
-                    .foregroundColor(DesignTokens.secondaryText)
+                Link(destination: URL(string: "https://tilawa.app/privacy")!) {
+                    HStack(spacing: DesignTokens.spacingM) {
+                        Text(Localization.L("settings.privacy_policy", lang))
+                            .font(.subheadline.weight(.semibold))
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.up.right")
+                            .font(.footnote.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(DesignTokens.accent)
+                    .frame(minHeight: 48)
+                    .padding(.horizontal, DesignTokens.spacingL)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
-
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(Localization.L("settings.about_transliteration_from", lang))
-                    .font(italic14)
-                    .foregroundColor(DesignTokens.secondaryText)
-                Link("tanzil.net", destination: URL(string: "https://tanzil.net")!)
-                    .font(italic14)
-                    .foregroundColor(DesignTokens.gold)
-            }
-
-            Link(TranslationText.credit, destination: URL(string: "https://quranenc.com/en/browse/english_saheeh")!)
-                .font(italic14)
-                .foregroundColor(DesignTokens.secondaryText)
+            .background(DesignTokens.surface)
+            .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusLg))
 
             Text(Localization.L("settings.about_made_with", lang))
-                .font(italic14)
-                .foregroundColor(DesignTokens.secondaryText)
+                .font(.caption)
+                .foregroundStyle(DesignTokens.muted)
+                .multilineTextAlignment(.leading)
         }
-        .lineSpacing(1.7)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func attributionLink(_ title: String, credit: String, destination: URL) -> some View {
+        Link(destination: destination) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(Localization.L(title, lang))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(DesignTokens.ink)
+                Text(credit)
+                    .font(.footnote)
+                    .foregroundStyle(DesignTokens.accent)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
