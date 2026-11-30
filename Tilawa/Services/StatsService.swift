@@ -24,10 +24,10 @@ final class StatsService {
     /// Records a finished reading pause and moves to the next chunk.
     /// Returns true when this read completed a full pass through the surah.
     @discardableResult
-    func recordRead(ayahCount: Int, state: inout AppState, surah: Surah) -> Bool {
+    func recordRead(ayahCount: Int, state: inout AppState, surah: Surah, chunks: Int = 1) -> Bool {
         state.totalAyahsRead += ayahCount
         state.todayAyahsRead += ayahCount
-        state.currentChunkIndex += 1
+        state.currentChunkIndex += max(1, chunks)
         var finishedPass = false
         if state.currentChunkIndex >= surah.chunks.count {
             state.currentChunkIndex = 0
@@ -237,10 +237,13 @@ enum Wird {
     }
 
     /// The next small piece of `surah` after ayah `upTo`, using the same chunks as normal pauses.
-    static func nextVerses(_ surah: Surah, after upTo: Int) -> [Verse] {
-        // The chunk holding the next unread ayah, starting from that ayah, so nothing is skipped.
-        guard let chunk = surah.chunks.first(where: { ($0.ayahIds.last ?? 0) > upTo }) else { return [] }
-        return chunk.ayahIds.filter { $0 > upTo }.compactMap { id in surah.verses.first { $0.id == id } }
+    static func nextVerses(_ surah: Surah, after upTo: Int, for state: AppState? = nil) -> [Verse] {
+        // From the chunk holding the next unread ayah, starting at that ayah, so nothing is skipped;
+        // with `state`, filled out to that person's session length.
+        guard let start = surah.chunks.firstIndex(where: { ($0.ayahIds.last ?? 0) > upTo }) else { return [] }
+        let range = state.map { surah.pageChunks(from: start, seconds: $0.readingSessionLength.seconds, withMeaning: $0.goal == .meaning) }
+            ?? start..<(start + 1)
+        return surah.verses(inChunks: range).filter { $0.id > upTo }
     }
 
     /// The person read `verses` of `item`'s surah. Returns whether that finished today's wird for it.

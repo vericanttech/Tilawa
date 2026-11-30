@@ -45,6 +45,32 @@ struct Verse: Codable, Identifiable {
     }
 }
 
+extension Surah {
+    /// One session's page: consecutive chunks from `start`, adding chunks until they fill about `seconds`
+    /// of reading (reading with meaning takes longer). Always at least one chunk; stops at the surah's end.
+    func pageChunks(from start: Int, seconds: Int, withMeaning: Bool) -> Range<Int> {
+        guard !chunks.isEmpty else { return 0..<0 }
+        let first = min(max(0, start), chunks.count - 1)
+        let scale = withMeaning ? 1.6 : 1.0
+        var end = first
+        var total = 0.0
+        repeat {
+            total += Double(chunks[end].durationSeconds) * scale
+            end += 1
+        } while end < chunks.count && total < Double(seconds)
+        return first..<end
+    }
+
+    func verses(inChunks range: Range<Int>) -> [Verse] {
+        chunks[range].flatMap(\.ayahIds).compactMap { id in self.verses.first { $0.id == id } }
+    }
+
+    /// Index of the chunk holding ayah `id`.
+    func chunkIndex(of id: Int) -> Int? {
+        chunks.firstIndex { $0.ayahIds.contains(id) }
+    }
+}
+
 struct Chunk: Codable {
     let ayahIds: [Int]
     let durationSeconds: Int

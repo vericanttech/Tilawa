@@ -36,8 +36,8 @@ final class AppStateStore: ObservableObject {
     }
 
     @discardableResult
-    func recordRead(ayahCount: Int, surah: Surah) -> Bool {
-        StatsService.shared.recordRead(ayahCount: ayahCount, state: &state, surah: surah)
+    func recordRead(ayahCount: Int, surah: Surah, chunks: Int = 1) -> Bool {
+        StatsService.shared.recordRead(ayahCount: ayahCount, state: &state, surah: surah, chunks: chunks)
     }
 
     func recordReview(verseId: Int, recalled: Bool) {
@@ -162,7 +162,10 @@ final class AppStateStore: ObservableObject {
             state = updated
             return finished ? segment.surah.name : nil
         }
-        let finishedPass = recordRead(ayahCount: segment.verses.count, surah: segment.surah)
+        // A page can hold several chunks: move past all of them.
+        let first = segment.verses.first.flatMap { segment.surah.chunkIndex(of: $0.id) } ?? state.currentChunkIndex
+        let last = segment.verses.last.flatMap { segment.surah.chunkIndex(of: $0.id) } ?? first
+        let finishedPass = recordRead(ayahCount: segment.verses.count, surah: segment.surah, chunks: last - first + 1)
         return finishedPass ? segment.surah.name : nil
     }
 
@@ -194,8 +197,9 @@ final class AppStateStore: ObservableObject {
 
     private func mainSegment(chunkIndex: Int) -> ReadingSegment? {
         guard let main = quran.surah(id: state.selectedSurahId), !main.chunks.isEmpty else { return nil }
-        let chunk = main.chunks[min(max(0, chunkIndex), main.chunks.count - 1)]
-        let verses = chunk.ayahIds.compactMap { id in main.verses.first { $0.id == id } }
+        // Enough verses to fill the session length.
+        let range = main.pageChunks(from: chunkIndex, seconds: state.readingSessionLength.seconds, withMeaning: state.goal == .meaning)
+        let verses = main.verses(inChunks: range)
         return verses.isEmpty ? nil : ReadingSegment(surah: main, wirdId: nil, verses: verses)
     }
 
@@ -203,7 +207,7 @@ final class AppStateStore: ObservableObject {
     private func wirdSegment(_ id: Int, after: Int?) -> ReadingSegment? {
         guard let item = state.wird.first(where: { $0.id == id }),
               let surah = quran.surah(id: item.surahId) else { return nil }
-        let verses = Wird.nextVerses(surah, after: max(after ?? 0, Wird.upTo(state, item)))
+        let verses = Wird.nextVerses(surah, after: max(after ?? 0, Wird.upTo(state, item)), for: state)
         return verses.isEmpty ? nil : ReadingSegment(surah: surah, wirdId: id, verses: verses)
     }
 
@@ -312,7 +316,7 @@ enum Reminders {
                       let surah = quran.surah(id: item.surahId),
                       time > now, time < horizon else { continue }
                 let upTo = cal.isDate(day, inSameDayAs: now) ? Wird.upTo(state, item, now: now) : 0
-                let verses = Wird.nextVerses(surah, after: upTo)
+                let verses = Wird.nextVerses(surah, after: upTo, for: state)
                 guard !verses.isEmpty else { continue }
                 let title = upTo == 0 ? "Time for your wird · \(surah.name)" : "Continue your wird · \(surah.name)"
                 result.append((time, reading(title: title, surah: surah, verses: verses, state: state)))
@@ -336,7 +340,7 @@ enum Reminders {
         for item in Wird.available(state, now: time) {
             guard let surah = quran.surah(id: item.surahId) else { continue }
             let upTo = sameDay ? Wird.upTo(state, item, now: now) : 0
-            let verses = Wird.nextVerses(surah, after: upTo)
+            let verses = Wird.nextVerses(surah, after: upTo, for: state)
             if !verses.isEmpty {
                 return reading(title: "Today’s wird · \(surah.name)", surah: surah, verses: verses, state: state)
             }
@@ -353,8 +357,8 @@ enum Reminders {
             content.sound = .default
             return content
         }
-        let chunk = surah.chunks[min(state.currentChunkIndex, surah.chunks.count - 1)]
-        let verses = chunk.ayahIds.compactMap { id in surah.verses.first { $0.id == id } }
+        let range = surah.pageChunks(from: state.currentChunkIndex, seconds: state.readingSessionLength.seconds, withMeaning: state.goal == .meaning)
+        let verses = surah.verses(inChunks: range)
         guard !verses.isEmpty else { return nil }
         return reading(title: "A few verses of \(surah.name)", surah: surah, verses: verses, state: state)
     }
