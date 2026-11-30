@@ -1,5 +1,8 @@
 package com.tilawa.app.ui
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.text.style.TextAlign
 import com.tilawa.app.data.AppState
 import com.tilawa.app.data.Mushaf
@@ -34,7 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -393,62 +396,14 @@ private fun SurahRow(surah: Surah, selected: Boolean, onClick: () -> Unit) {
 fun ProgressScreen(vm: MainViewModel) {
     val state = vm.state
     val surah = vm.surah
-    val days = Stats.history(state, 28)
-    val max = (days.maxOrNull() ?: 1).coerceAtLeast(1)
-    val active = days.count { it > 0 }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ScreenTitle("Progress")
-        IlluminatedMushaf(state)
-        Card {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(56.dp).clip(CircleShape).background(T.StreakTint), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.LocalFireDepartment, null, tint = T.Streak, modifier = Modifier.size(28.dp))
-                }
-                Column(Modifier.padding(start = 16.dp)) {
-                    Text(if (state.streakDays == 1) "1 day" else "${state.streakDays} days", color = T.Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Text("Current streak · longest ${maxOf(state.longestStreak, state.streakDays)}", color = T.Muted, fontSize = 13.sp)
-                }
-            }
-        }
-        Card {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Last 4 weeks", color = T.Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text("$active of 28 days", color = T.Muted, fontSize = 13.sp)
-            }
-            Spacer(Modifier.height(14.dp))
-            Column(
-                Modifier.clearAndSetSemantics { contentDescription = "Read on $active of the last 28 days" },
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                days.chunked(7).forEachIndexed { week, row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEachIndexed { d, count ->
-                            val isToday = week == 3 && d == 6
-                            val ratio = count.toFloat() / max
-                            val color = when {
-                                count == 0 -> T.Heat[0]
-                                ratio > .66f -> T.Heat[3]
-                                ratio > .33f -> T.Heat[2]
-                                else -> T.Heat[1]
-                            }
-                            Box(
-                                Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(6.dp)).background(color)
-                                    .border(1.5.dp, if (isToday) T.Ink.copy(alpha = .4f) else Color.Transparent, RoundedCornerShape(6.dp)),
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Less", color = T.Muted, fontSize = 11.sp)
-                T.Heat.forEach { Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(it)) }
-                Text("More", color = T.Muted, fontSize = 11.sp)
-            }
-        }
+        val pageStates = remember(state.readAyahs) { Mushaf.pageStates(state.readAyahs) }
+        MushafCard(state, pageStates)
+        PageByPageCard(state, pageStates)
         val stats = when (state.goal) {
             ReadingGoal.REVIEW -> listOf(
                 "${surah?.let { Stats.strongVerseCount(it, state) } ?: 0}/${surah?.totalVerses ?: 0}" to "Verses strong",
@@ -683,97 +638,178 @@ private fun SettingsRow(title: String, subtitle: String, onClick: () -> Unit) {
     }
 }
 
-private val Gold = Color(0xFFD9A23A)
-private val GoldText = Color(0xFF8A6414)
-private val GoldTint = Color(0xFFF3E7C9)
-private val GoldFrame = Color(0xFFC9A24A)
-private val GoldGround = Color(0xFFFBF3DF)
-private val Unread = Color(0xFFE4DFD2)
+/** Pages finished today: the app's warm streak colour, a little lighter so it reads as a square. */
+private val TodayPage = Color(0xFFC98A3E)
 
-/** Every page of the Mushaf, lit as it's read; a finished juz gets a gold frame. */
+/** The streak as it stands today: it holds through yesterday, so a day isn't lost before it ends. */
+private fun currentStreak(state: AppState): Int {
+    val last = state.lastReadEpochDay ?: return 0
+    return if (Stats.today() - last <= 1) state.streakDays else 0
+}
+
+/** How many pages of the Mushaf are read, the share of a khatm, and this week's reading (the streak). */
 @Composable
-private fun IlluminatedMushaf(state: AppState) {
-    val states = remember(state.readAyahs) { Mushaf.pageStates(state.readAyahs) }
-    val lit = states.count { it == Mushaf.PageState.READ }
-    val today = Mushaf.pagesLitToday(state).toSet()
-    val finishedJuz = remember(states) { (1..30).filter { juz -> Mushaf.pagesOfJuz(juz).all { states[it - 1] == Mushaf.PageState.READ } } }
-    val percent = Math.round(lit * 100f / Mushaf.PAGE_COUNT)
+private fun MushafCard(state: AppState, pageStates: List<Mushaf.PageState>) {
+    val read = pageStates.count { it == Mushaf.PageState.READ }
+    val today = Mushaf.pagesLitToday(state).size
+    val share = read.toFloat() / Mushaf.PAGE_COUNT
+    val percent = Math.round(share * 100)
+    val streak = currentStreak(state)
+    val longest = maxOf(state.longestStreak, streak)
+    val week = Stats.history(state, 7)
+    val maxDay = (week.maxOrNull() ?: 1).coerceAtLeast(1)
+    val todayDay = Stats.today()
     Card {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text("$lit", color = T.Accent, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-            Text(" of 604 pages lit", color = T.Muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 6.dp).weight(1f))
-            Text(if (lit > 0 && percent == 0) "<1% of a khatm" else "$percent% of a khatm", color = GoldText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Overline("The Mushaf")
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("$read", color = T.Ink, fontSize = 34.sp, fontWeight = FontWeight.Bold, lineHeight = 38.sp)
+                    Text(" of 604 pages", color = T.Muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 5.dp))
+                }
+                if (today > 0) {
+                    Text("+$today today", color = T.Streak, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(CircleShape).background(T.StreakTint).padding(horizontal = 10.dp, vertical = 4.dp))
+                } else if (read == 0) {
+                    Text("Each page you finish fills in below.", color = T.Muted, fontSize = 13.sp)
+                }
+            }
+            Box(
+                Modifier.size(72.dp).semantics { contentDescription = "$percent percent of a khatm" },
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(
+                    progress = { if (read > 0) share.coerceAtLeast(0.012f) else 0f },
+                    modifier = Modifier.fillMaxSize(),
+                    color = T.Accent,
+                    trackColor = T.Track,
+                    strokeWidth = 7.dp,
+                    strokeCap = StrokeCap.Round,
+                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (read > 0 && percent == 0) "<1%" else "$percent%", color = T.Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp)
+                    Text("khatm", color = T.Muted, fontSize = 9.sp, lineHeight = 10.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Hairline()
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { Overline("This week") }
+            Icon(Icons.Default.AutoStories, null, tint = T.Streak, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                when (streak) { 0 -> "Longest $longest days"; 1 -> "1 day in a row"; else -> "$streak days in a row" },
+                color = T.Streak, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            )
         }
         Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Unread)) {
-            if (lit > 0) {
-                Box(Modifier.fillMaxWidth((lit.toFloat() / Mushaf.PAGE_COUNT).coerceAtLeast(0.015f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(T.Accent))
-            }
-        }
-        if (today.isNotEmpty() || finishedJuz.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (today.isNotEmpty()) MushafChip(if (today.size == 1) "+1 page lit today" else "+${today.size} pages lit today", GoldText, GoldTint)
-                if (finishedJuz.isNotEmpty()) {
-                    MushafChip(if (finishedJuz.size == 1) "Juz ${finishedJuz[0]} illuminated" else "${finishedJuz.size} juz illuminated", T.Ink, T.AccentTint)
-                }
-            }
-        } else if (lit == 0) {
-            Spacer(Modifier.height(10.dp))
-            Text("Each page you finish lights up below.", color = T.Muted, fontSize = 13.sp)
-        }
-    }
-    Card {
-        Column(
-            Modifier.clearAndSetSemantics {
-                contentDescription = "$lit of 604 Mushaf pages read" + if (finishedJuz.isEmpty()) "" else ", ${finishedJuz.size} juz complete"
+        Row(
+            Modifier.padding(horizontal = 3.dp).clearAndSetSemantics {
+                contentDescription = "Read on ${week.count { it > 0 }} of the last 7 days"
             },
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            for (juz in 1..30) {
-                val finished = juz in finishedJuz
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
-                        .background(if (finished) GoldGround else Color.Transparent)
-                        .border(1.dp, if (finished) GoldFrame else Color.Transparent, RoundedCornerShape(4.dp))
-                        .padding(horizontal = 4.dp, vertical = 1.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text("$juz", color = if (finished) GoldText else T.Muted, fontSize = 8.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.End, modifier = Modifier.width(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        for (page in Mushaf.pagesOfJuz(juz)) {
-                            val color = when (states[page - 1]) {
-                                Mushaf.PageState.READ -> if (page in today) Gold else T.Accent
-                                Mushaf.PageState.PARTIAL -> T.Accent.copy(alpha = 0.35f)
-                                Mushaf.PageState.UNREAD -> Unread
-                            }
-                            Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(color))
-                        }
+            week.forEachIndexed { i, count ->
+                val isToday = i == 6
+                val ratio = count.toFloat() / maxDay
+                val level = when { count == 0 -> 0; ratio > .66f -> 3; ratio > .33f -> 2; else -> 1 }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .border(1.5.dp, if (isToday) T.Streak else Color.Transparent, RoundedCornerShape(12.dp))
+                            .padding(3.dp)
+                            .aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(T.Heat[level]),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (count > 0) Text("$count", color = if (level >= 2) Color.White else T.OnAccentTint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
+                    val day = java.time.LocalDate.ofEpochDay(todayDay - 6 + i)
+                    Text(
+                        if (isToday) "Today" else day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()),
+                        color = if (isToday) T.Streak else T.Muted, fontSize = 11.sp,
+                        fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1,
+                    )
                 }
             }
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MushafLegend(T.Accent, "Read")
-                MushafLegend(T.Accent.copy(alpha = 0.35f), "Started")
-                MushafLegend(Gold, "Today")
-            }
+        }
+        // Only after a break: a gentle nudge, no "streak lost".
+        if (streak == 0 && week[6] == 0) {
+            Spacer(Modifier.height(10.dp))
+            Text("Read today to start a new run.", color = T.Muted, fontSize = 13.sp)
         }
     }
 }
 
+/**
+ * Every page of the Mushaf by juz: read, started, finished today; a finished juz is shaded. Straight on the
+ * background (no card) so the pages get the full width; each is drawn page-shaped, taller than wide.
+ */
 @Composable
-private fun MushafChip(text: String, color: Color, background: Color) {
-    Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(background).padding(horizontal = 10.dp, vertical = 5.dp))
+private fun PageByPageCard(state: AppState, pageStates: List<Mushaf.PageState>) {
+    val today = Mushaf.pagesLitToday(state).toSet()
+    val read = pageStates.count { it == Mushaf.PageState.READ }
+    val finishedJuz = remember(pageStates) { (1..30).filter { juz -> Mushaf.pagesOfJuz(juz).all { pageStates[it - 1] == Mushaf.PageState.READ } } }
+    val widest = remember { (1..30).maxOf { Mushaf.pagesOfJuz(it).count() } }
+    Column(Modifier.padding(top = 4.dp)) {
+        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { Overline("Page by page") }
+            if (finishedJuz.isNotEmpty()) {
+                Text(
+                    if (finishedJuz.size == 1) "Juz ${finishedJuz[0]} complete" else "${finishedJuz.size} juz complete",
+                    color = T.OnAccentTint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(CircleShape).background(T.AccentTint).padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().clearAndSetSemantics {
+                contentDescription = "$read of 604 Mushaf pages read" + if (finishedJuz.isEmpty()) "" else ", ${finishedJuz.size} juz complete"
+            },
+        ) {
+        // The widest juz fills the row: row padding 8, label 16, gap 6, then the pages with 2.5 between.
+        val cell = (maxWidth - 8.dp - 16.dp - 6.dp - 2.5.dp * (widest - 1)) / widest
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (juz in 1..30) {
+                val finished = juz in finishedJuz
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .background(if (finished) T.AccentTint else Color.Transparent)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("$juz", color = if (finished) T.Accent else T.Muted, fontSize = 10.sp, lineHeight = 11.sp,
+                        fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.5.dp)) {
+                        for (page in Mushaf.pagesOfJuz(juz)) {
+                            val color = when (pageStates[page - 1]) {
+                                Mushaf.PageState.READ -> if (page in today) TodayPage else T.Accent
+                                Mushaf.PageState.PARTIAL -> T.Heat[1]
+                                Mushaf.PageState.UNREAD -> T.Track
+                            }
+                            Box(Modifier.size(cell, cell * 1.35f).clip(RoundedCornerShape(2.5.dp)).background(color))
+                        }
+                    }
+                }
+            }
+        }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.padding(start = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            MushafLegend(T.Accent, "Read")
+            MushafLegend(T.Heat[1], "Started")
+            MushafLegend(TodayPage, "Today")
+        }
+    }
 }
 
 @Composable
 private fun MushafLegend(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(color))
+        Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.5.dp)).background(color))
         Text(label, color = T.Muted, fontSize = 11.sp)
     }
 }

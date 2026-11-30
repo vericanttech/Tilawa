@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.BorderStroke
@@ -117,7 +117,7 @@ fun StreakPill(text: String, description: String? = null) {
             .then(if (description != null) Modifier.semantics(mergeDescendants = true) { contentDescription = description } else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.LocalFireDepartment, null, tint = T.Streak, modifier = Modifier.size(16.dp))
+        Icon(Icons.Default.AutoStories, null, tint = T.Streak, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(4.dp))
         Text(text, color = T.Streak, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
