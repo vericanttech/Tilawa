@@ -26,7 +26,7 @@ class QuranRepository(private val context: Context) {
     val translationCredit: String by lazy {
         val info = runCatching { context.assets.open("translation_info.txt").bufferedReader().use { it.readText() } }.getOrDefault("")
         val version = Regex("""\((v[^)]+)\)""").find(info)?.groupValues?.get(1)?.substringBefore("-csv") ?: ""
-        "English meanings: Saheeh International, by Noor International Center, from QuranEnc.com $version".trim()
+        "Saheeh International, by Noor International Center, from QuranEnc.com $version".trim()
     }
 
     private fun org.json.JSONObject.optStringOrNull(key: String): String? =

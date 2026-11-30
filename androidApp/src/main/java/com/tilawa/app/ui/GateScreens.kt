@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.repeatOnLifecycle
 import com.tilawa.app.MainViewModel
 import com.tilawa.app.Segment
 import androidx.compose.foundation.ScrollState
@@ -156,7 +157,7 @@ private fun ArabicText(text: String, size: Int, color: Color, modifier: Modifier
 
 /** Small outlined verse number, centered above the verse. */
 @Composable
-private fun VerseMark(number: Int) {
+internal fun VerseMark(number: Int) {
     Box(
         Modifier.size(28.dp)
             .drawBehind { drawCircle(T.Accent.copy(alpha = 0.45f), radius = size.minDimension / 2 - 0.5.dp.toPx(), style = Stroke(1.dp.toPx())) }
@@ -186,16 +187,12 @@ private fun ReadingScreen(vm: MainViewModel) {
     val finished = remember { mutableStateListOf<String>() }
     val verses = current.verses
     val surah = current.surah
-    val duration = remember(current, state.readingSpeed) { vm.readingSeconds(verses) }
-    var elapsed by remember(current) { mutableIntStateOf(0) }
-    val ready = elapsed >= duration
     val canClose = vm.isManualGate
     var menu by remember { mutableStateOf(false) }
     val scroll = remember(current) { ScrollState(0) }
-    val next = remember(current, ready) { if (ready) vm.nextSegment(current) else null }
+    val next = remember(current) { vm.nextSegment(current) }
 
     BackHandler { if (canClose) vm.dismissGate() }
-    LaunchedEffect(current) { while (elapsed < duration) { delay(1_000); elapsed += 1 } }
 
     fun recordCurrent() {
         vm.recordSegment(current)?.let { finished += it }
@@ -252,7 +249,6 @@ private fun ReadingScreen(vm: MainViewModel) {
             Spacer(Modifier.height(8.dp))
         }
 
-        val left = (duration - elapsed).coerceAtLeast(0)
         val label = when {
             sessionCount > 0 -> if (sessionCount == 1) "1 verse read" else "$sessionCount verses read"
             current.wirdId != null -> "Today’s wird"
@@ -261,11 +257,11 @@ private fun ReadingScreen(vm: MainViewModel) {
         }
         BottomBar(
             label = label,
-            trailingLabel = if (ready) range else "$range · %d:%02d".format(left / 60, left % 60),
+            trailingLabel = range,
         ) {
-            ThinProgress(if (duration > 0) elapsed.toFloat() / duration else 1f)
+            SessionProgress(state.readingSessionLength)
             when {
-                ready && next != null -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                next != null -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SoftButton(if (next.surah.id != surah.id) "Next: ${next.surah.name}" else "Keep reading", Modifier.weight(1f)) {
                         recordCurrent()
                         page = vm.nextSegment(current)
@@ -274,18 +270,35 @@ private fun ReadingScreen(vm: MainViewModel) {
                         PrimaryButton("Done") { recordCurrent(); vm.finishSession(read.toList(), finished.toList()) }
                     }
                 }
-                ready -> PrimaryButton(if (read.isEmpty()) "Done reading" else "Done") {
+                else -> PrimaryButton(if (read.isEmpty()) "Done reading" else "Done") {
                     recordCurrent()
                     vm.finishSession(read.toList(), finished.toList())
                 }
-                // Mid-page after reading more: stop here, counting only the pages finished.
-                read.isNotEmpty() -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.weight(1f)) { WaitBar("Reading…", "Keep reading. $left seconds left") }
-                    SoftButton("Stop here", Modifier.weight(1f)) { vm.finishSession(read.toList(), finished.toList()) }
-                }
-                else -> WaitBar("Reading…", "Keep reading. $left seconds left")
             }
         }
+    }
+}
+
+/**
+ * The session's time goal: counts only while Tilawa is on screen, and never holds anyone back
+ * ("Keep reading" and "Done" are there from the start).
+ */
+@Composable
+private fun SessionProgress(length: com.tilawa.app.data.ReadingSessionLength) {
+    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    var spent by remember { mutableIntStateOf(0) }
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) { delay(1_000); spent += 1 }
+        }
+    }
+    val remaining = (length.seconds - spent).coerceAtLeast(0)
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(
+            if (remaining == 0) "Session goal reached" else "%d:%02d left in this session".format(remaining / 60, remaining % 60),
+            color = if (remaining == 0) T.Accent else T.Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+        )
+        ThinProgress(spent.toFloat() / length.seconds)
     }
 }
 
@@ -303,7 +316,7 @@ private fun Translit(text: String, size: Int) {
 
 /** One verse: the text the person reads, large; the others smaller underneath. */
 @Composable
-private fun VerseLines(verse: Verse, readIn: ReadIn, showArabic: Boolean, showTranslit: Boolean, showMeaning: Boolean) {
+internal fun VerseLines(verse: Verse, readIn: ReadIn, showArabic: Boolean, showTranslit: Boolean, showMeaning: Boolean) {
     val translation = verse.translation
     // Without a translation, an English reader still gets the Arabic.
     val main = if (readIn == ReadIn.ENGLISH && translation == null) ReadIn.ARABIC else readIn
@@ -395,10 +408,6 @@ private fun RecallScreen(vm: MainViewModel) {
     var marked by remember(current.id) { mutableStateOf(false) }
     val stage = remember(current.id) { Stats.reviewStage(current.id, vm.state) }
     var revealed by remember(current.id) { mutableStateOf(false) }
-    val minimum = remember(current.id) {
-        if (stage == 3) 0 else (current.durationSeconds * state.readingSpeed.secondsPerWord / 0.65).toInt().coerceAtLeast(5)
-    }
-    var elapsed by remember(current.id) { mutableIntStateOf(0) }
     val canClose = vm.isManualGate
 
     // What "Next ayah" would show: the next one due, skipping the current one and those reviewed in this sitting.
@@ -417,7 +426,6 @@ private fun RecallScreen(vm: MainViewModel) {
     fun end() = vm.finishReviews(reviewed)
 
     BackHandler { if (canClose) vm.dismissGate() }
-    LaunchedEffect(current.id) { while (elapsed < minimum) { delay(1_000); elapsed += 1 } }
 
     val caption = when {
         marked -> "Noted. Review another ayah, or stop here."
@@ -472,6 +480,7 @@ private fun RecallScreen(vm: MainViewModel) {
             }
         }
         BottomBar(label = barLabel, trailingLabel = "Ayah ${current.id} of ${surah.totalVerses}") {
+            SessionProgress(state.readingSessionLength)
             when {
                 marked -> NextOrDone(null)
                 stage == 3 && !revealed -> PrimaryButton("Tap to check") { revealed = true }
@@ -479,10 +488,6 @@ private fun RecallScreen(vm: MainViewModel) {
                     // Say how it went; then offer the next ayah, or finish when there's none.
                     SoftButton("Review again soon", Modifier.weight(1f)) { record(false); if (upcoming == null) end() }
                     Box(Modifier.weight(1f)) { PrimaryButton("I knew it") { record(true); if (upcoming == null) end() } }
-                }
-                elapsed < minimum -> {
-                    val left = (minimum - elapsed).coerceAtLeast(0)
-                    WaitBar("Take your time · ${left}s", "Keep reading. $left seconds left")
                 }
                 else -> {
                     NextOrDone(!revealed)

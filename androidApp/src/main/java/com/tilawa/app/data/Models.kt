@@ -28,7 +28,34 @@ data class Surah(
     val totalVerses: Int,
     val verses: List<Verse>,
     val chunks: List<Chunk>,
-)
+) {
+    /**
+     * One session's page: consecutive chunks from [start], adding chunks until they fill about [seconds]
+     * of reading (reading with meaning takes longer). Always at least one chunk; stops at the surah's end.
+     */
+    fun pageChunks(start: Int, seconds: Int, withMeaning: Boolean): IntRange {
+        if (chunks.isEmpty()) return IntRange.EMPTY
+        val first = start.coerceIn(0, chunks.size - 1)
+        val scale = if (withMeaning) 1.6 else 1.0
+        var end = first
+        var total = 0.0
+        do {
+            total += chunks[end].durationSeconds * scale
+            end += 1
+        } while (end < chunks.size && total < seconds)
+        return first until end
+    }
+
+    /** The page for [state]'s session length, from chunk [start]. */
+    fun page(start: Int, state: AppState): IntRange =
+        pageChunks(start, state.readingSessionLength.seconds, state.goal == ReadingGoal.MEANING)
+
+    fun versesIn(range: IntRange): List<Verse> =
+        range.flatMap { chunks[it].ayahIds }.mapNotNull { id -> verses.firstOrNull { it.id == id } }
+
+    /** Index of the chunk holding ayah [id], or -1. */
+    fun chunkIndexOf(id: Int): Int = chunks.indexOfFirst { id in it.ayahIds }
+}
 
 enum class Language { ENGLISH, FRENCH, ARABIC }
 
@@ -40,7 +67,17 @@ object Features {
      */
     const val APP_PAUSING = false
 }
-enum class ReadingSpeed(val secondsPerWord: Double) { SLOW(.85), NORMAL(.65), FAST(.45) }
+/** A time goal for each reading session. People can finish whenever they're ready. */
+enum class ReadingSessionLength(val minutes: Int) {
+    TWO(2), FIVE(5), TEN(10);
+
+    val seconds: Int get() = minutes * 60
+    val label: String get() = "$minutes min"
+
+    companion object {
+        fun of(minutes: Int): ReadingSessionLength = entries.firstOrNull { it.minutes == minutes } ?: TWO
+    }
+}
 enum class LockDelay(val millis: Long?) {
     FIFTEEN_MINUTES(15 * 60_000L),
     THIRTY_MINUTES(30 * 60_000L),
@@ -111,6 +148,20 @@ data class WirdItem(
     /** Minutes after midnight for its own reminder on its days (e.g. 540 = 9:00); null = only the regular reminders. */
     val remindAt: Int? = null,
 ) {
+    /** When it becomes available on [day] (epoch day), or null when it's available all day. */
+    fun scheduledAt(day: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Long? {
+        val minutes = remindAt?.takeIf { it in 0 until 24 * 60 } ?: return null
+        return java.time.LocalDate.ofEpochDay(day).atTime(minutes / 60, minutes % 60).atZone(zone).toInstant().toEpochMilli()
+    }
+
+    /** Due today and, when it has a time, that time has come. */
+    fun isAvailable(now: Long = System.currentTimeMillis()): Boolean {
+        val day = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+        if (!isDue(day)) return false
+        val at = scheduledAt(day) ?: return true
+        return at <= now
+    }
+
     /** "Every Friday · 9:00 AM". */
     val fullLabel: String get() = remindAt?.let { "$scheduleLabel · ${timeLabel(it)}" } ?: scheduleLabel
 
@@ -157,7 +208,7 @@ data class AppState(
     /** The main, large text on the reading screen. */
     val readIn: ReadIn = ReadIn.ARABIC,
     val language: Language = Language.ENGLISH,
-    val readingSpeed: ReadingSpeed = ReadingSpeed.NORMAL,
+    val readingSessionLength: ReadingSessionLength = ReadingSessionLength.TWO,
     /** Secondary lines under the main text (the one matching [readIn] is always shown). */
     val showArabic: Boolean = true,
     val showTransliteration: Boolean = true,

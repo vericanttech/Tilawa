@@ -63,6 +63,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             before.hasCompletedOnboarding != state.hasCompletedOnboarding ||
             before.wird != state.wird || before.isPro != state.isPro
         if (reminderChanged) rescheduleReminders()
+        val widgetChanged = before.hasCompletedOnboarding != state.hasCompletedOnboarding ||
+            before.selectedSurahId != state.selectedSurahId || before.currentChunkIndex != state.currentChunkIndex ||
+            before.readIn != state.readIn || before.goal != state.goal
+        if (widgetChanged) com.tilawa.app.widget.ReadingWidget.refresh(getApplication())
     }
 
     /** When the next reminder comes (epoch millis), or null when they're off. */
@@ -143,7 +147,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val lastId = after.verses.lastOrNull()?.id ?: 0
         if (after.wirdId != null) {
             wirdSegment(after.wirdId, after = lastId)?.let { return it }
-            Wird.dueToday(state)
+            Wird.available(state)
                 .filter { it.id != after.wirdId }
                 .firstNotNullOfOrNull { wirdSegment(it.id, after = null) }
                 ?.let { return it }
@@ -163,7 +167,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             update { updated }
             return segment.surah.name.takeIf { finished }
         }
-        val (updated, finishedPass) = Stats.recordRead(state, segment.verses.size, segment.surah.chunks.size)
+        val first = segment.verses.firstOrNull()?.let { segment.surah.chunkIndexOf(it.id) }?.takeIf { it >= 0 } ?: state.currentChunkIndex
+        val last = segment.verses.lastOrNull()?.let { segment.surah.chunkIndexOf(it.id) }?.takeIf { it >= 0 } ?: first
+        val (updated, finishedPass) = Stats.recordRead(state, segment.verses.size, segment.surah.chunks.size, last - first + 1)
         update { updated }
         return segment.surah.name.takeIf { finishedPass }
     }
@@ -197,8 +203,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun mainSegment(chunkIndex: Int): Segment? {
         val main = surah ?: return null
-        val chunk = main.chunks.getOrNull(chunkIndex) ?: main.chunks.firstOrNull() ?: return null
-        val verses = chunk.ayahIds.mapNotNull { id -> main.verses.firstOrNull { it.id == id } }
+        // Enough verses to fill the session length.
+        val verses = main.versesIn(main.page(chunkIndex, state))
         return Segment(main, null, verses).takeIf { verses.isNotEmpty() }
     }
 
@@ -207,7 +213,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val item = state.wird.firstOrNull { it.id == id } ?: return null
         val wirdSurah = quran.surah(item.surahId) ?: return null
         val from = maxOf(after ?: 0, Wird.upTo(state, item))
-        val verses = Wird.nextVerses(wirdSurah, from)
+        val verses = Wird.nextVerses(wirdSurah, from, state)
         return Segment(wirdSurah, id, verses).takeIf { verses.isNotEmpty() }
     }
 
@@ -301,13 +307,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ?.any { it.equals(expected, ignoreCase = true) } == true
     }
 
-    /** Duration of the current reading pause, in seconds. */
-    fun readingSeconds(verses: List<Verse>): Int {
-        val base = verses.sumOf { it.wordCount } * state.readingSpeed.secondsPerWord
-        val withMeaning = if (state.goal == ReadingGoal.MEANING) base * 1.6 else base
-        return withMeaning.toInt().coerceAtLeast(5)
-    }
-
     fun currentVerses(): List<Verse> {
         val surah = surah ?: return emptyList()
         val chunk = surah.chunks.getOrNull(state.currentChunkIndex) ?: surah.chunks.firstOrNull() ?: return emptyList()
@@ -331,7 +330,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val verses = currentVerses()
                 val count = if (verses.size == 1) "1 verse" else "${verses.size} verses"
                 val meaning = if (state.goal == ReadingGoal.MEANING) ", with meaning," else ""
-                val seconds = (readingSeconds(verses) / 5.0).let { Math.round(it).toInt() * 5 }.coerceAtLeast(5)
+                // About 0.65 seconds a word.
+                val seconds = (verses.sumOf { it.wordCount } * 0.65 / 5.0).let { Math.round(it).toInt() * 5 }.coerceAtLeast(5)
                 "Read $count of ${surah.name}$meaning to open it. About $seconds seconds."
             }
         }

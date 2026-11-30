@@ -11,8 +11,9 @@ object Stats {
     fun today(): Long = LocalDate.now().toEpochDay()
 
     /** A finished reading pause. Returns the new state and whether it completed a pass through the surah. */
-    fun recordRead(state: AppState, ayahCount: Int, chunkCount: Int): Pair<AppState, Boolean> {
-        var next = state.currentChunkIndex + 1
+    /** [chunksRead]: a session's page can hold several chunks, and reading moves past all of them. */
+    fun recordRead(state: AppState, ayahCount: Int, chunkCount: Int, chunksRead: Int = 1): Pair<AppState, Boolean> {
+        var next = state.currentChunkIndex + chunksRead.coerceAtLeast(1)
         var times = state.timesThroughSurah
         var completed = state.surahsCompleted
         val finishedPass = next >= chunkCount.coerceAtLeast(1)

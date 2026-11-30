@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshNextReminder()
+        com.tilawa.app.widget.ReadingWidget.refresh(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -51,6 +52,11 @@ class MainActivity : ComponentActivity() {
             intent?.getBooleanExtra(EXTRA_REMINDER, false) == true -> {
                 intent.removeExtra(EXTRA_REMINDER)
                 viewModel.showGate(null, useWird = true)
+            }
+            // The home screen widget: the main surah, where the person left off.
+            intent?.getBooleanExtra(EXTRA_WIDGET, false) == true -> {
+                intent.removeExtra(EXTRA_WIDGET)
+                viewModel.showGate(null, useWird = false)
             }
             // The "Read now" notification after a pause: reads today's wird first, like the pause itself.
             intent?.data?.scheme == "tilawa" -> viewModel.showGate(null, useWird = true)
@@ -68,5 +74,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_GATE_PACKAGE = "com.tilawa.app.GATE_PACKAGE"
         const val EXTRA_REMINDER = "com.tilawa.app.REMINDER"
+        const val EXTRA_WIDGET = "com.tilawa.app.WIDGET"
     }
 }

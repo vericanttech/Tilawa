@@ -28,7 +28,7 @@ class StateStore(context: Context) {
             showArabic = prefs.getBoolean("showArabic", true),
             showMeaning = prefs.getBoolean("showMeaning", true),
             language = prefs.enum("language", Language.ENGLISH),
-            readingSpeed = prefs.enum("readingSpeed", ReadingSpeed.NORMAL),
+            readingSessionLength = ReadingSessionLength.of(prefs.getInt("readingSessionLength", 2)),
             showTransliteration = prefs.getBoolean("showTransliteration", true),
             lockDelay = prefs.enum("lockDelay", LockDelay.FIFTEEN_MINUTES),
             timesThroughSurah = prefs.getInt("timesThroughSurah", 0),
@@ -63,7 +63,7 @@ class StateStore(context: Context) {
             .putBoolean("showArabic", state.showArabic)
             .putBoolean("showMeaning", state.showMeaning)
             .putString("language", state.language.name)
-            .putString("readingSpeed", state.readingSpeed.name)
+            .putInt("readingSessionLength", state.readingSessionLength.minutes)
             .putBoolean("showTransliteration", state.showTransliteration)
             .putString("lockDelay", state.lockDelay.name)
             .putInt("timesThroughSurah", state.timesThroughSurah)

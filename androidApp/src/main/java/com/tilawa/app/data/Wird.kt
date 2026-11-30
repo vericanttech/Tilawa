@@ -23,8 +23,9 @@ object Wird {
     fun activeItems(state: AppState): List<WirdItem> =
         if (state.isPro) state.wird else state.wird.take(FREE_LIMIT)
 
-    fun dueToday(state: AppState, day: Long = Stats.today()): List<WirdItem> =
-        activeItems(state).filter { it.isDue(day) }
+    /** Due today and, for a wird with a time, from that time on. */
+    fun available(state: AppState, now: Long = System.currentTimeMillis()): List<WirdItem> =
+        activeItems(state).filter { it.isAvailable(now) }
 
     /** Highest ayah read today for [item]; 0 if not started. */
     fun upTo(state: AppState, item: WirdItem, day: Long = Stats.today()): Int =
@@ -35,13 +36,16 @@ object Wird {
 
     /** The wird pauses read right now: the first one due today that isn't finished, in list order. */
     fun current(state: AppState, quran: QuranRepository, day: Long = Stats.today()): WirdItem? =
-        dueToday(state, day).firstOrNull { item -> quran.surah(item.surahId)?.let { !isFinished(state, item, it, day) } == true }
+        available(state).firstOrNull { item -> quran.surah(item.surahId)?.let { !isFinished(state, item, it, day) } == true }
 
     /** The next small piece of [surah] after ayah [upTo], using the same chunks as normal pauses. */
-    fun nextVerses(surah: Surah, upTo: Int): List<Verse> {
-        // The chunk holding the next unread ayah, starting from that ayah, so nothing is skipped.
-        val chunk = surah.chunks.firstOrNull { (it.ayahIds.lastOrNull() ?: 0) > upTo } ?: return emptyList()
-        return chunk.ayahIds.filter { it > upTo }.mapNotNull { id -> surah.verses.firstOrNull { it.id == id } }
+    fun nextVerses(surah: Surah, upTo: Int, state: AppState? = null): List<Verse> {
+        // From the chunk holding the next unread ayah, starting at that ayah, so nothing is skipped;
+        // with [state], filled out to that person's session length.
+        val start = surah.chunks.indexOfFirst { (it.ayahIds.lastOrNull() ?: 0) > upTo }
+        if (start < 0) return emptyList()
+        val range = state?.let { surah.page(start, it) } ?: start..start
+        return surah.versesIn(range).filter { it.id > upTo }
     }
 
     /** The person read [verses] of [item]'s surah. Returns the new state and whether that finished today's wird for it. */

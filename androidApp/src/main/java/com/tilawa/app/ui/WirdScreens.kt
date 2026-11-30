@@ -77,9 +77,8 @@ import java.util.Locale
 
 /** Today's wird: what's due, how far along, and a button to read it now. */
 @Composable
-fun WirdCard(vm: MainViewModel, onSetUp: () -> Unit) {
+fun WirdCard(vm: MainViewModel, items: List<WirdItem>, now: Long, onSetUp: () -> Unit) {
     val state = vm.state
-    val items = Wird.activeItems(state)
     if (items.isEmpty()) {
         Card {
             Overline("My wird")
@@ -94,7 +93,7 @@ fun WirdCard(vm: MainViewModel, onSetUp: () -> Unit) {
         }
         return
     }
-    val due = Wird.dueToday(state)
+    val due = items.filter { it.isAvailable(now) }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Overline(if (due.isEmpty()) "My wird" else "Today’s wird")
@@ -398,7 +397,7 @@ fun WirdEditorSheet(vm: MainViewModel, editing: WirdItem?, dismiss: () -> Unit) 
                                         .padding(horizontal = 16.dp, vertical = 10.dp),
                                 )
                             }
-                            Text("A reminder at this time on its days, as well as your regular ones.", color = T.Muted, fontSize = 13.sp)
+                            Text("This wird appears on Today and sends a reminder at the time you choose.", color = T.Muted, fontSize = 13.sp)
                         } else {
                             Text("Your regular reminders go through it on its days.", color = T.Muted, fontSize = 13.sp)
                         }

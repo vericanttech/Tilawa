@@ -58,7 +58,7 @@ import com.tilawa.app.MainViewModel
 import com.tilawa.app.data.Features
 import com.tilawa.app.data.ReadIn
 import com.tilawa.app.data.ReadingGoal
-import com.tilawa.app.data.ReadingSpeed
+import com.tilawa.app.data.ReadingSessionLength
 import com.tilawa.app.data.Surah
 import com.tilawa.app.data.Verse
 import androidx.compose.runtime.CompositionLocalProvider
@@ -373,13 +373,10 @@ private fun SurahStep(vm: MainViewModel, back: () -> Unit, browse: () -> Unit, s
             SurahChoice(surah, Suggested.starters.firstOrNull { it.first == id }?.second, vm.state.selectedSurahId == id) { vm.selectSurah(id) }
         }
         PlainButton("Browse all 114 surahs", onClick = browse)
-        if (goal != ReadingGoal.REVIEW) {
-            Spacer(Modifier.height(4.dp))
-            Text("How long is each reading?", color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Segmented(
-                listOf(ReadingSpeed.FAST to "Short", ReadingSpeed.NORMAL to "Medium", ReadingSpeed.SLOW to "Long"),
-                vm.state.readingSpeed,
-            ) { v -> vm.update { it.copy(readingSpeed = v) } }
+        Spacer(Modifier.height(4.dp))
+        Text("Reading session length", color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Segmented(ReadingSessionLength.entries.map { it to it.label }, vm.state.readingSessionLength) { v ->
+            vm.update { it.copy(readingSessionLength = v) }
         }
     }
 }

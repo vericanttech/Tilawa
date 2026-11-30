@@ -146,7 +146,7 @@ object Reminders {
         val item = state.wird.firstOrNull { it.id == id } ?: return null
         val surah = quran.surah(item.surahId) ?: return null
         val upTo = Wird.upTo(state, item)
-        val verses = Wird.nextVerses(surah, upTo)
+        val verses = Wird.nextVerses(surah, upTo, state)
         if (verses.isEmpty()) return null
         val title = if (upTo == 0) "Time for your wird · ${surah.name}" else "Continue your wird · ${surah.name}"
         return reading(title, surah.name, surah.id, verses, state)
@@ -156,7 +156,7 @@ object Reminders {
     private fun content(state: AppState, quran: QuranRepository): Content? {
         Wird.current(state, quran)?.let { item ->
             val surah = quran.surah(item.surahId) ?: return@let
-            val verses = Wird.nextVerses(surah, Wird.upTo(state, item))
+            val verses = Wird.nextVerses(surah, Wird.upTo(state, item), state)
             if (verses.isEmpty()) return@let
             return reading("Today’s wird · ${surah.name}", surah.name, surah.id, verses, state)
         }
@@ -166,8 +166,8 @@ object Reminders {
             val text = "Can you recall ayah ${verse.id}? About 15 seconds."
             return Content("Quick muraja’ah · ${surah.name}", text, text, "Review now")
         }
-        val chunk = surah.chunks.getOrNull(state.currentChunkIndex) ?: surah.chunks.firstOrNull() ?: return null
-        val verses = chunk.ayahIds.mapNotNull { id -> surah.verses.firstOrNull { it.id == id } }
+        // The same page the reading opens on.
+        val verses = surah.versesIn(surah.page(state.currentChunkIndex, state))
         if (verses.isEmpty()) return null
         return reading("A few verses of ${surah.name}", surah.name, surah.id, verses, state)
     }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -77,7 +78,7 @@ import com.tilawa.app.data.Language
 import com.tilawa.app.data.LockDelay
 import com.tilawa.app.data.ReadIn
 import com.tilawa.app.data.ReadingGoal
-import com.tilawa.app.data.ReadingSpeed
+import com.tilawa.app.data.ReadingSessionLength
 import com.tilawa.app.data.Stats
 import com.tilawa.app.data.Surah
 import kotlinx.coroutines.delay
@@ -107,6 +108,13 @@ fun TodayScreen(vm: MainViewModel) {
     if (showPicker) AppPickerSheet(vm) { showPicker = false }
     var wirdSheet by remember { mutableStateOf(false) }
     if (wirdSheet) WirdEditorSheet(vm, editing = null) { wirdSheet = false }
+    // Ticks every minute, so a wird with a time appears when its time comes.
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) { now = System.currentTimeMillis(); delay(60_000 - now % 60_000) }
+        }
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
@@ -131,11 +139,13 @@ fun TodayScreen(vm: MainViewModel) {
             }
         }
 
-        // A wird due today comes first: it's what pauses read today.
-        val wirdDue = com.tilawa.app.data.Wird.dueToday(state).isNotEmpty()
-        if (wirdDue) WirdCard(vm) { wirdSheet = true }
+        // An available wird comes first. One with a time shows up from that time on its day.
+        val wirdItems = com.tilawa.app.data.Wird.activeItems(state)
+        val due = com.tilawa.app.data.Wird.available(state, now)
+        val untimed = wirdItems.filter { it.remindAt == null }
+        if (due.isNotEmpty()) WirdCard(vm, due, now) { wirdSheet = true }
         if (surah != null) NowCard(vm, surah)
-        if (!wirdDue) WirdCard(vm) { wirdSheet = true }
+        if (due.isEmpty() && (wirdItems.isEmpty() || untimed.isNotEmpty())) WirdCard(vm, untimed, now) { wirdSheet = true }
         ReminderCard(vm)
         WeekCard(vm)
 
@@ -501,15 +511,8 @@ fun SettingsScreen(vm: MainViewModel) {
         Card(padding = 0.dp, radius = 20.dp) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Read in", color = T.Ink, fontSize = 16.sp)
-                Text(
-                    when (state.readIn) {
-                        ReadIn.ARABIC -> "The Arabic is shown large."
-                        ReadIn.TRANSLITERATION -> "For when you can’t read the Arabic script yet: Latin letters are shown large."
-                        ReadIn.ENGLISH -> "The English meaning is shown large."
-                    },
-                    color = T.Muted, fontSize = 13.sp, lineHeight = 18.sp,
-                )
                 Segmented(ReadIn.entries.map { it to it.label }, state.readIn) { v -> vm.update { it.copy(readIn = v) } }
+                ReadingPreview(vm)
             }
             if (state.readIn != ReadIn.ARABIC) {
                 Hairline()
@@ -525,9 +528,10 @@ fun SettingsScreen(vm: MainViewModel) {
             }
             Hairline()
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Pause length", color = T.Ink, fontSize = 16.sp)
-                Segmented(listOf(ReadingSpeed.FAST to "Short", ReadingSpeed.NORMAL to "Medium", ReadingSpeed.SLOW to "Long"), state.readingSpeed) { v ->
-                    vm.update { it.copy(readingSpeed = v) }
+                Text("Reading session length", color = T.Ink, fontSize = 16.sp)
+                Text("Set a time goal for each session. You can finish whenever you’re ready.", color = T.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+                Segmented(ReadingSessionLength.entries.map { it to it.label }, state.readingSessionLength) { v ->
+                    vm.update { it.copy(readingSessionLength = v) }
                 }
             }
         }
@@ -575,16 +579,75 @@ fun SettingsScreen(vm: MainViewModel) {
         TextButton(onClick = { showReset = true }, modifier = Modifier.fillMaxWidth()) {
             Text("Reset reading progress", color = T.Danger, fontSize = 15.sp)
         }
-        Text(
-            vm.quran.translationCredit,
-            color = T.Muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        Text(
-            "Tilawa for Android · ${context.packageManager.getPackageInfo(context.packageName, 0).versionName}",
-            color = T.Muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
+        AboutSection(vm, context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty())
+    }
+}
+
+/** A short verse (Al-Kawthar 108:2) shown the way the person reads, under "Read in". */
+@Composable
+private fun ReadingPreview(vm: MainViewModel) {
+    val state = vm.state
+    val surah = vm.quran.surah(108) ?: return
+    val verse = surah.verses.firstOrNull { it.id == 2 } ?: return
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(T.Paper).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth()) {
+            Text("Reading preview", color = T.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text(surah.name, color = T.Muted, fontSize = 12.sp)
+        }
+        VerseMark(verse.id)
+        VerseLines(verse, state.readIn, state.showArabic, state.showTransliteration, state.showMeaning)
+    }
+}
+
+/** About: version, where the text comes from (each with a link), and the privacy policy. */
+@Composable
+private fun AboutSection(vm: MainViewModel, version: String) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    SectionLabel("About")
+    Card(padding = 0.dp, radius = 20.dp) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    append("Tilaw")
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = T.Accent)); append("a"); pop()
+                },
+                color = T.Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
+            )
+            Text("Version $version", color = T.Muted, fontSize = 12.sp)
+        }
+        Hairline()
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            AttributionLink("Quran text", "quran-json · Uthmanic Hafs script") { uri.openUri("https://github.com/risan/quran-json") }
+            AttributionLink("Transliteration", "tanzil.net") { uri.openUri("https://tanzil.net") }
+            AttributionLink("English meanings", vm.quran.translationCredit) { uri.openUri("https://quranenc.com/en/browse/english_saheeh") }
+        }
+        Hairline()
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button) { uri.openUri("https://tilawa.app/privacy") }
+                .heightIn(min = 48.dp).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Privacy Policy", color = T.Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("↗", color = T.Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+    Text("Made with care for the Muslim community", color = T.Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 24.dp))
+}
+
+@Composable
+private fun AttributionLink(title: String, credit: String, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 44.dp).padding(vertical = 6.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(title, color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(credit, color = T.Accent, fontSize = 13.sp)
     }
 }
 
