@@ -102,13 +102,13 @@ struct Overline: View {
     }
 }
 
-/// Pill with a flame icon: "12 days".
+/// Pill with a book icon: "12 days" (the reading streak).
 struct StreakPill: View {
     let text: String
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "flame")
+            Image(systemName: "book.fill")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(DesignTokens.streak)
             Text(text)
