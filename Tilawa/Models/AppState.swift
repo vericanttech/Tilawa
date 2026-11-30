@@ -228,6 +228,13 @@ struct AppState: Codable {
     /// Today's progress per wird item id; older days are ignored.
     var wirdProgress: [Int: WirdProgress] = [:]
     var wirdsCompleted: Int = 0
+    /// Every ayah read, one bit each in Quran order (see Mushaf.markRead): lights the Mushaf on Progress.
+    var readAyahs = Data()
+    /// Pages finished today (for "pages lit today"); `pagesLitDay` is the day they belong to.
+    var pagesLitToday: [Int] = []
+    var pagesLitDay: Date?
+    /// Whether readAyahs was filled in from progress saved before it existed.
+    var readAyahsSeeded = false
     /// Tilawa Plus. Until purchases are built, only switchable in debug builds.
     var isPro: Bool = false
     /// Reading reminders: every `remindEveryHours` hours between `remindFrom` and `remindUntil` (hours; 24 = midnight).
@@ -246,6 +253,7 @@ struct AppState: Codable {
              timesThroughSurah, surahsCompleted,
              reviewItems, totalReviews, dailyAyahs,
              wird, wirdProgress, wirdsCompleted, isPro,
+             readAyahs, pagesLitToday, pagesLitDay, readAyahsSeeded,
              remindersOn, remindEveryHours, remindFrom, remindUntil
     }
 
@@ -287,6 +295,10 @@ struct AppState: Codable {
         wirdProgress = try c.decodeIfPresent([Int: WirdProgress].self, forKey: .wirdProgress) ?? [:]
         wirdsCompleted = try c.decodeIfPresent(Int.self, forKey: .wirdsCompleted) ?? 0
         isPro = try c.decodeIfPresent(Bool.self, forKey: .isPro) ?? false
+        readAyahs = try c.decodeIfPresent(Data.self, forKey: .readAyahs) ?? Data()
+        pagesLitToday = try c.decodeIfPresent([Int].self, forKey: .pagesLitToday) ?? []
+        pagesLitDay = try c.decodeIfPresent(Date.self, forKey: .pagesLitDay)
+        readAyahsSeeded = try c.decodeIfPresent(Bool.self, forKey: .readAyahsSeeded) ?? false
         remindersOn = try c.decodeIfPresent(Bool.self, forKey: .remindersOn) ?? true
         remindEveryHours = try c.decodeIfPresent(Int.self, forKey: .remindEveryHours) ?? 2
         remindFrom = try c.decodeIfPresent(Int.self, forKey: .remindFrom) ?? 8

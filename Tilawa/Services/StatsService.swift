@@ -178,6 +178,9 @@ final class StatsService {
         state.dailyAyahs = [:]
         state.wirdProgress = [:]
         state.wirdsCompleted = 0
+        state.readAyahs = Data()
+        state.pagesLitToday = []
+        state.pagesLitDay = nil
         saveState(state)
     }
 }

@@ -239,3 +239,96 @@ enum Mushaf {
         return String(String(n).compactMap { $0.wholeNumberValue.map { digits[$0] } })
     }
 }
+
+// MARK: - What has been read, page by page
+
+extension Mushaf {
+    /// Verses in each surah, in order: 6,236 in all.
+    static let verseCounts: [Int] = [
+        7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128, 111, 110, 98,
+        135, 112, 78, 118, 64, 77, 227, 93, 88, 69, 60, 34, 30, 73, 54, 45, 83, 182, 88,
+        75, 85, 54, 53, 89, 59, 37, 35, 38, 29, 18, 45, 60, 49, 62, 55, 78, 96, 29,
+        22, 24, 13, 14, 11, 11, 18, 12, 12, 30, 52, 52, 44, 28, 28, 20, 56, 40, 31,
+        50, 40, 46, 42, 29, 19, 36, 25, 22, 17, 19, 26, 30, 20, 15, 21, 11, 8, 8,
+        19, 5, 8, 8, 11, 11, 8, 3, 9, 5, 4, 7, 3, 6, 3, 5, 4, 5, 6,
+    ]
+    static let ayahCount = 6236
+    private static let offsets: [Int] = verseCounts.reduce(into: [0]) { $0.append($0.last! + $1) }
+
+    /// The ayah's place in the whole Quran, from 0.
+    static func index(surah: Int, ayah: Int) -> Int { offsets[surah - 1] + ayah - 1 }
+
+    /// The ayahs on a page, as places in the whole Quran.
+    static func indices(onPage page: Int) -> Range<Int> {
+        let a = start(pageStarts, page - 1), b = start(pageStarts, page)
+        return index(surah: a.surah, ayah: a.ayah)..<index(surah: b.surah, ayah: b.ayah)
+    }
+
+    /// The pages of a juz.
+    static func pages(ofJuz juz: Int) -> ClosedRange<Int> {
+        let first = start(juzStarts, juz - 1)
+        let next = start(juzStarts, juz)
+        let last = juz == 30 ? pageCount : page(surah: next.surah, ayah: next.ayah) - 1
+        return page(surah: first.surah, ayah: first.ayah)...max(last, page(surah: first.surah, ayah: first.ayah))
+    }
+
+    enum PageState { case unread, partial, read }
+
+    /// How much of each page (1...604, at [page - 1]) has been read.
+    static func pageStates(_ readAyahs: Data) -> [PageState] {
+        let bytes = [UInt8](readAyahs)
+        func isRead(_ i: Int) -> Bool { i >> 3 < bytes.count && bytes[i >> 3] & (1 << UInt8(i & 7)) != 0 }
+        return (1...pageCount).map { page in
+            let range = indices(onPage: page)
+            let read = range.filter(isRead).count
+            return read == 0 ? .unread : read == range.count ? .read : .partial
+        }
+    }
+
+    /// Marks ayahs as read. Pages this finishes are remembered as lit today (unless `countsToday` is false).
+    static func markRead(surah: Int, ayahs: [Int], in state: inout AppState, now: Date = Date(), countsToday: Bool = true) {
+        guard (1...114).contains(surah), !ayahs.isEmpty else { return }
+        var bytes = [UInt8](state.readAyahs)
+        if bytes.count < (ayahCount + 7) / 8 { bytes += Array(repeating: 0, count: (ayahCount + 7) / 8 - bytes.count) }
+        func complete(_ page: Int) -> Bool { indices(onPage: page).allSatisfy { bytes[$0 >> 3] & (1 << UInt8($0 & 7)) != 0 } }
+        let valid = ayahs.filter { (1...verseCounts[surah - 1]).contains($0) }
+        let touched = Set(valid.map { page(surah: surah, ayah: $0) })
+        let before = Set(touched.filter(complete))
+        for ayah in valid {
+            let i = index(surah: surah, ayah: ayah)
+            bytes[i >> 3] |= 1 << UInt8(i & 7)
+        }
+        state.readAyahs = Data(bytes)
+        guard countsToday else { return }
+        let today = Calendar.current.startOfDay(for: now)
+        if state.pagesLitDay != today {
+            state.pagesLitDay = today
+            state.pagesLitToday = []
+        }
+        let lit = touched.filter { !before.contains($0) && complete($0) }.sorted()
+        state.pagesLitToday += lit.filter { !state.pagesLitToday.contains($0) }
+    }
+
+    /// Pages lit today, in reading order.
+    static func pagesLitToday(_ state: AppState, now: Date = Date()) -> [Int] {
+        guard let day = state.pagesLitDay, Calendar.current.isDate(day, inSameDayAs: now) else { return [] }
+        return state.pagesLitToday
+    }
+
+    /// Before this was kept, reading wasn't recorded by ayah: fill in what the saved progress shows
+    /// (the main surah up to where the person is, or all of it after a pass; each wird read so far today).
+    static func seedIfNeeded(_ state: inout AppState, quran: QuranService) {
+        guard !state.readAyahsSeeded else { return }
+        state.readAyahsSeeded = true
+        if let surah = quran.surah(id: state.selectedSurahId) {
+            let ayahs = state.timesThroughSurah > 0
+                ? surah.verses.map(\.id)
+                : surah.chunks.prefix(state.currentChunkIndex).flatMap(\.ayahIds)
+            markRead(surah: surah.id, ayahs: ayahs, in: &state, countsToday: false)
+        }
+        for item in state.wird {
+            let upTo = Wird.upTo(state, item)
+            if upTo > 0 { markRead(surah: item.surahId, ayahs: Array(1...upTo), in: &state, countsToday: false) }
+        }
+    }
+}

@@ -31,6 +31,7 @@ final class AppStateStore: ObservableObject {
     init() {
         var loaded = StatsService.shared.loadState()
         StatsService.shared.resetDailyCountIfNeeded(state: &loaded)
+        Mushaf.seedIfNeeded(&loaded, quran: QuranService.shared)
         state = loaded
         ShieldContext.write(from: loaded)
     }
@@ -155,6 +156,9 @@ final class AppStateStore: ObservableObject {
 
     /// Counts `segment` as read. Returns the surah name if this finished it (a pass, or today's wird).
     func recordSegment(_ segment: ReadingSegment) -> String? {
+        var marked = state
+        Mushaf.markRead(surah: segment.surah.id, ayahs: segment.verses.map(\.id), in: &marked)
+        state = marked
         if let wirdId = segment.wirdId {
             guard let item = state.wird.first(where: { $0.id == wirdId }) else { return nil }
             var updated = state
