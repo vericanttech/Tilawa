@@ -101,11 +101,13 @@
 "common.cancel" = "Annuler";
 "common.choose" = "Choisir";
 "common.close" = "Fermer";
+"common.closed" = "Fermé";
 "common.continue" = "Continuer";
 "common.done" = "Terminé";
 "common.edit" = "Modifier";
 "common.not_now" = "Pas maintenant";
 "common.off" = "Non";
+"common.open" = "Ouvert";
 "common.percent" = "%1$ld pour cent";
 "common.save" = "Enregistrer";
 "common.today" = "Aujourd’hui";
@@ -188,6 +190,7 @@
 "khatm.later_juz" = "Juz suivant";
 "khatm.new_date" = "Choisir une nouvelle date";
 "khatm.new_date_hint" = "Choisissez une nouvelle date et continuez.";
+"khatm.not_set" = "Aucun plan";
 "khatm.page" = "Page %1$ld";
 "khatm.pages_to_go.one" = "Encore %1$ld page.";
 "khatm.pages_to_go.other" = "Encore %1$ld pages.";

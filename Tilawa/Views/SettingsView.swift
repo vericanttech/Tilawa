@@ -9,6 +9,10 @@ struct SettingsView: View {
     @State private var showResetConfirmation = false
     @State private var simulatorAlert = false
     @State private var languageSectionExpanded = false
+    /// Wird, Reading and Reminders fold away, one open at a time, so all three fit on screen.
+    private enum Fold { case wird, khatm, reading, reminders }
+    @State private var openFold: Fold?
+    @State private var showingKhatmSheet = false
     /// The wird sheet: nil = closed; `.some(nil)` = adding; `.some(item)` = editing it.
     @State private var wirdEditor: WirdEditorTarget?
 
@@ -27,9 +31,16 @@ struct SettingsView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: DesignTokens.spacing3xl) {
-                    wirdSection
-                    readingSection
-                    remindersSection
+                    VStack(spacing: DesignTokens.spacingM) {
+                        fold(.wird, tr("settings.wird"), wirdSummary) { wirdSection }
+                        fold(.khatm, tr("khatm.title"), khatmSummary(appState.state.khatm)) {
+                            KhatmPlanCard(appState: appState) { showingKhatmSheet = true }
+                        }
+                        fold(.reading, tr("settings.reading"), readingSummary) { readingSection }
+                        fold(.reminders, tr("settings.reminders"),
+                             appState.state.remindersOn ? reminderSummary(appState.state) : tr("remind.off_summary")) { remindersSection }
+                    }
+                    .padding(.top, DesignTokens.spacingL)
                     if Features.appPausing {
                         guardedAppsSection
                         lockScheduleSection
@@ -50,6 +61,7 @@ struct SettingsView: View {
         .sheet(item: $wirdEditor) { target in
             WirdEditorSheet(appState: appState, editing: target.item)
         }
+        .sheet(isPresented: $showingKhatmSheet) { KhatmSheet(appState: appState) }
         .confirmationDialog(Localization.L("settings.reset_confirm_title", lang), isPresented: $showResetConfirmation, titleVisibility: .visible) {
             Button(role: .destructive) {
                 StatsService.shared.resetProgress()
@@ -169,15 +181,57 @@ struct SettingsView: View {
         .buttonStyle(.plain)
     }
 
+    // MARK: - Folding groups
+
+    private func fold<Content: View>(_ which: Fold, _ title: String, _ summary: String,
+                                     @ViewBuilder content: () -> Content) -> some View {
+        let open = openFold == which
+        return VStack(alignment: .leading, spacing: DesignTokens.spacingM) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { openFold = open ? nil : which }
+            } label: {
+                HStack(spacing: DesignTokens.spacingM) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title)
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundColor(DesignTokens.primaryText)
+                        Text(summary)
+                            .font(.system(size: 13))
+                            .foregroundColor(DesignTokens.secondaryText)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundColor(DesignTokens.secondaryText)
+                        .rotationEffect(.degrees(open ? 180 : 0))
+                }
+                .padding(DesignTokens.spacingL)
+                .background(DesignTokens.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusLg))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(open ? tr("common.open") : tr("common.closed"))
+            if open { content() }
+        }
+    }
+
+    private var wirdSummary: String {
+        let names = appState.state.wird.compactMap { QuranService.shared.surah(id: $0.surahId)?.title }
+        return names.isEmpty ? tr("wird.add") : names.joined(separator: ", ")
+    }
+
+    private var readingSummary: String {
+        let s = appState.state
+        let minutes = String(format: Localization.L("reading.session_minutes", lang), s.readingSessionLength.rawValue)
+        return [s.goal.title, s.readIn.label, minutes].joined(separator: " · ")
+    }
+
     // MARK: - Reminders
 
     private var remindersSection: some View {
         VStack(alignment: .leading, spacing: DesignTokens.spacingM) {
-            Text(tr("settings.reminders"))
-                .font(sectionLabelFont)
-                .tracking(0.22)
-                .textCase(.uppercase)
-                .foregroundColor(DesignTokens.sectionLabel)
             VStack(spacing: 0) {
                 settingToggle(tr("settings.reading_reminders"), tr("settings.reminders_detail"),
                               Binding(get: { appState.state.remindersOn }, set: { appState.state.remindersOn = $0 }))
@@ -196,11 +250,6 @@ struct SettingsView: View {
 
     private var wirdSection: some View {
         VStack(alignment: .leading, spacing: DesignTokens.spacingM) {
-            Text(tr("settings.wird"))
-                .font(sectionLabelFont)
-                .tracking(0.22)
-                .textCase(.uppercase)
-                .foregroundColor(DesignTokens.sectionLabel)
             WirdSettingsList(appState: appState) { wirdEditor = WirdEditorTarget(item: $0) }
         }
     }
@@ -209,11 +258,6 @@ struct SettingsView: View {
 
     private var readingSection: some View {
         VStack(alignment: .leading, spacing: DesignTokens.spacingM) {
-            Text(Localization.L("settings.reading", lang))
-                .font(sectionLabelFont)
-                .tracking(0.22)
-                .textCase(.uppercase)
-                .foregroundColor(DesignTokens.sectionLabel)
 
             VStack(spacing: 0) {
                 goalRow

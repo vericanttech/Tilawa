@@ -101,11 +101,13 @@
 "common.cancel" = "Cancel";
 "common.choose" = "Choose";
 "common.close" = "Close";
+"common.closed" = "Closed";
 "common.continue" = "Continue";
 "common.done" = "Done";
 "common.edit" = "Edit";
 "common.not_now" = "Not now";
 "common.off" = "Off";
+"common.open" = "Open";
 "common.percent" = "%1$ld percent";
 "common.save" = "Save";
 "common.today" = "Today";
@@ -188,6 +190,7 @@
 "khatm.later_juz" = "Later juz";
 "khatm.new_date" = "Set a new date";
 "khatm.new_date_hint" = "Pick a new date and carry on.";
+"khatm.not_set" = "Not set";
 "khatm.page" = "Page %1$ld";
 "khatm.pages_to_go.one" = "1 page to go.";
 "khatm.pages_to_go.other" = "%1$ld pages to go.";

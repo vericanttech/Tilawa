@@ -42,6 +42,9 @@ struct HomeView: View {
                             showingWirdSheet = true
                         }
                     }
+                    if appState.state.khatm == nil {
+                        KhatmPlanCard(appState: appState) { showingKhatmSheet = true }
+                    }
                     ReminderCard(appState: appState)
                     weekCard
                     if Features.appPausing { appsCard }

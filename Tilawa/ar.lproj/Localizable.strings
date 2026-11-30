@@ -101,11 +101,13 @@
 "common.cancel" = "إلغاء";
 "common.choose" = "اختر";
 "common.close" = "إغلاق";
+"common.closed" = "مغلق";
 "common.continue" = "متابعة";
 "common.done" = "تم";
 "common.edit" = "تعديل";
 "common.not_now" = "ليس الآن";
 "common.off" = "إيقاف";
+"common.open" = "مفتوح";
 "common.percent" = "%1$ld بالمئة";
 "common.save" = "حفظ";
 "common.today" = "اليوم";
@@ -212,6 +214,7 @@
 "khatm.later_juz" = "الجزء التالي";
 "khatm.new_date" = "حدّد موعدًا جديدًا";
 "khatm.new_date_hint" = "اختر موعدًا جديدًا وتابع.";
+"khatm.not_set" = "لا توجد خطة";
 "khatm.page" = "الصفحة %1$ld";
 "khatm.pages_to_go.few" = "بقيت %1$ld صفحات.";
 "khatm.pages_to_go.many" = "بقيت %1$ld صفحة.";

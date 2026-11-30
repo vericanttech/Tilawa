@@ -39,7 +39,9 @@ struct ProgressTabView: View {
 
                 mushafCard(states: states)
                 pageByPageCard(states: states, finishedJuz: finishedJuz)
-                KhatmPlanCard(appState: appState) { showingKhatmSheet = true }
+                if appState.state.khatm != nil {
+                    KhatmPlanCard(appState: appState) { showingKhatmSheet = true }
+                }
                 HStack(spacing: 12) {
                     ForEach(stats, id: \.label) { stat in
                         statCard(stat)
@@ -465,7 +467,15 @@ struct KhatmCard: View {
     }
 }
 
-/// Progress: the plan in a line, or an invitation to set one.
+/// The plan in a line, for the Khatm row in Settings.
+func khatmSummary(_ plan: KhatmPlan?) -> String {
+    guard let plan else { return tr("khatm.not_set") }
+    if Khatm.isComplete(plan) { return tr("khatm.complete") }
+    if Khatm.today(plan).overdue { return tr("khatm.ended", khatmDate(plan.endDay)) }
+    return tr("khatm.by_date", khatmDate(plan.endDay)) + " · " + tr("khatm.progress", Khatm.pagesDone(plan), Khatm.totalPages(plan))
+}
+
+/// The plan in a line (Progress, Settings), or an invitation to set one (Today, Settings).
 struct KhatmPlanCard: View {
     @ObservedObject var appState: AppStateStore
     let onOpen: () -> Void
