@@ -1,5 +1,7 @@
 package com.tilawa.app
 
+import com.tilawa.app.i18n.trp
+import com.tilawa.app.i18n.tr
 import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
@@ -135,7 +137,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun appLabel(packageName: String): String = runCatching {
         val pm = getApplication<Application>().packageManager
         pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
-    }.getOrDefault("your app")
+    }.getOrDefault(tr("app.your_app"))
 
     // MARK: Reading sessions (a pause, plus any "Keep reading")
 
@@ -170,7 +172,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val item = state.wird.firstOrNull { it.id == segment.wirdId } ?: return null
             val (updated, finished) = Wird.record(state, item, segment.surah, segment.verses)
             update { updated }
-            return segment.surah.name.takeIf { finished }
+            return segment.surah.title.takeIf { finished }
         }
         // Move past the chunks read to their end. Someone who stopped partway through one starts there again
         // next time (the verses they did read are counted all the same).
@@ -183,7 +185,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         val (updated, finishedPass) = Stats.recordRead(state, segment.verses.size, segment.surah.chunks.size, chunksRead)
         update { updated }
-        return segment.surah.name.takeIf { finishedPass }
+        return segment.surah.title.takeIf { finishedPass }
     }
 
     /** Ends the pause after [read] pages (already recorded) and shows the done screen. */
@@ -191,24 +193,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val last = read.lastOrNull() ?: return dismissGate()
         val count = read.sumOf { it.verses.size }
         val chip = when {
-            finished.isNotEmpty() -> "Finished ${finished.last()}"
+            finished.isNotEmpty() -> tr("done.finished", finished.last())
             last.wirdId != null -> {
                 val item = state.wird.firstOrNull { it.id == last.wirdId }
                 val upTo = item?.let { Wird.upTo(state, it) } ?: last.verses.last().id
-                "${last.surah.name} $upTo/${last.surah.totalVerses}"
+                tr("done.progress", last.surah.title, upTo, last.surah.totalVerses)
             }
-            state.goal == ReadingGoal.FAMILIAR -> "${last.surah.name} · ${Stats.ordinal(state.timesThroughSurah + 1)} time through"
-            else -> "${last.surah.name} ${last.verses.last().id}/${last.surah.totalVerses}"
+            state.goal == ReadingGoal.FAMILIAR -> tr("done.time_through", last.surah.title, Stats.ordinal(state.timesThroughSurah + 1))
+            else -> tr("done.progress", last.surah.title, last.verses.last().id, last.surah.totalVerses)
         }
         val keep = last.verses.lastOrNull { it.translation != null } ?: last.verses.lastOrNull()
         finish(
             DoneInfo(
-                headline = if (count == 1) "1 verse read" else "$count verses read",
+                headline = trp("done.verses_read", count),
                 chip = chip,
-                cardLabel = "Take with you",
+                cardLabel = tr("done.take_with_you"),
                 cardText = keep?.translation?.let { "“$it”" } ?: keep?.text.orEmpty(),
                 cardTextIsArabic = keep?.translation == null,
-                cardRef = keep?.let { "${last.surah.name} ${last.surah.id}:${it.id}" }.orEmpty(),
+                cardRef = keep?.let { "${last.surah.title} ${last.surah.id}:${it.id}" }.orEmpty(),
             ),
         )
     }
@@ -264,19 +266,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .filter { it.value.dueAt > now }
             .sortedBy { it.value.dueAt }
             .take(2)
-            .joinToString("\n") { "Ayah ${it.key} · ${Stats.relativeDue(it.value.dueAt)}" }
+            .joinToString("\n") { tr("done.ayah_due", it.key, Stats.relativeDue(it.value.dueAt)) }
         finish(
             DoneInfo(
                 headline = when {
-                    reviewed.size > 1 -> "${reviewed.size} ayahs reviewed"
-                    lastRecalled -> "Ayah $lastId reviewed"
-                    else -> "We’ll bring ayah $lastId back soon"
+                    reviewed.size > 1 -> trp("done.ayahs_reviewed", reviewed.size)
+                    lastRecalled -> tr("done.ayah_reviewed", lastId)
+                    else -> tr("done.bring_back", lastId)
                 },
-                chip = "${Stats.strongVerseCount(surah, state)} of ${surah.totalVerses} strong",
-                cardLabel = "Coming up next",
-                cardText = upcoming.ifEmpty { "Ayah $lastId · soon" },
+                chip = tr("done.strong", Stats.strongVerseCount(surah, state), surah.totalVerses),
+                cardLabel = tr("done.coming_up"),
+                cardText = upcoming.ifEmpty { tr("done.ayah_soon", lastId) },
                 cardTextIsArabic = false,
-                cardRef = "Spaced out so every verse stays fresh",
+                cardRef = tr("done.spaced"),
             ),
         )
     }
@@ -329,22 +331,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         Wird.current(state, quran)?.let { item ->
             val wirdSurah = quran.surah(item.surahId) ?: return@let
             val verses = Wird.nextVerses(wirdSurah, Wird.upTo(state, item))
-            val count = if (verses.size == 1) "1 verse" else "${verses.size} verses"
-            stateStore.savePauseText(ReadingGoal.FAMILIAR, "Today’s wird: read $count of ${wirdSurah.name} to open it.")
+            stateStore.savePauseText(ReadingGoal.FAMILIAR, tr("pause.wird", trp("count.verses", verses.size), wirdSurah.title))
             return
         }
         val surah = surah ?: return
         val detail = when (state.goal) {
             ReadingGoal.REVIEW -> Stats.nextReviewVerse(surah, state)
-                ?.let { "Quick muraja’ah: recall ${surah.name}, ayah ${it.id}. About 15 seconds." }
-                ?: "Quick muraja’ah of ${surah.name}."
+                ?.let { tr("pause.review_ayah", surah.title, it.id) }
+                ?: tr("pause.review", surah.title)
             else -> {
                 val verses = currentVerses()
-                val count = if (verses.size == 1) "1 verse" else "${verses.size} verses"
-                val meaning = if (state.goal == ReadingGoal.MEANING) ", with meaning," else ""
+                val count = trp("count.verses", verses.size)
                 // About 0.65 seconds a word.
                 val seconds = (verses.sumOf { it.wordCount } * 0.65 / 5.0).let { Math.round(it).toInt() * 5 }.coerceAtLeast(5)
-                "Read $count of ${surah.name}$meaning to open it. About $seconds seconds."
+                tr(if (state.goal == ReadingGoal.MEANING) "pause.read_meaning" else "pause.read", count, surah.title, seconds)
             }
         }
         stateStore.savePauseText(state.goal, detail)

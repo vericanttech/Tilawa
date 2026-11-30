@@ -1,5 +1,7 @@
 package com.tilawa.app.ui
 
+import com.tilawa.app.i18n.trp
+import com.tilawa.app.i18n.tr
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -67,7 +69,7 @@ import androidx.compose.ui.unit.LayoutDirection
 
 /** Starter surahs suggested in onboarding and the library. */
 object Suggested {
-    val starters = listOf(1 to "A gentle start", 67 to "Often read at night", 36 to null, 18 to "Often read on Fridays")
+    val starters get() = listOf(1 to tr("starter.gentle"), 67 to tr("starter.night"), 36 to null, 18 to tr("starter.friday"))
     val library = listOf(67, 1, 36, 18, 55, 56, 112, 113, 114)
 }
 
@@ -107,11 +109,11 @@ private fun Welcome(next: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) { Text("اقرأ", color = androidx.compose.ui.graphics.Color.White, fontFamily = ArabicFont, fontSize = 34.sp) }
         Spacer(Modifier.height(28.dp))
-        Text("Turn the moments you’d scroll into time with the Quran.", color = T.Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp)
+        Text(tr("onb.hero"), color = T.Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp)
         Spacer(Modifier.height(12.dp))
-        Text("A gentle reminder every few hours: two or three verses, read in under a minute.", color = T.Muted, fontSize = 17.sp, lineHeight = 24.sp)
+        Text(tr("onb.hero_sub"), color = T.Muted, fontSize = 17.sp, lineHeight = 24.sp)
         Spacer(Modifier.height(24.dp))
-        listOf("Get familiar with a surah you love", "Keep what you’ve memorized fresh", "Read the meaning, even without Arabic").forEach {
+        listOf(tr("onb.point1"), tr("onb.point2"), tr("onb.point3")).forEach {
             Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(24.dp).clip(CircleShape).background(T.AccentTint), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Check, null, tint = T.Accent, modifier = Modifier.size(14.dp))
@@ -121,8 +123,8 @@ private fun Welcome(next: () -> Unit) {
             }
         }
         Spacer(Modifier.weight(1f))
-        PrimaryButton("Get started", onClick = next)
-        Text("Setup takes about a minute", color = T.Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+        PrimaryButton(tr("onb.get_started"), onClick = next)
+        Text(tr("onb.setup_time"), color = T.Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
     }
 }
 
@@ -139,11 +141,11 @@ private fun StepScaffold(
 ) {
     Column(Modifier.fillMaxSize().background(T.Mist).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", background = T.Surface, onClick = back)
+            CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, tr("common.back"), background = T.Surface, onClick = back)
             Spacer(Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.End) {
                 StepBars(current, STEPS)
-                Text("Step $current of $STEPS", color = T.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                Text(tr("onb.step", current, STEPS), color = T.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             }
         }
         Column(
@@ -163,10 +165,10 @@ private fun StepScaffold(
 private fun GoalStep(vm: MainViewModel, back: () -> Unit, next: () -> Unit) {
     StepScaffold(
         1,
-        "What brings you to Tilawa?",
-        "This shapes what you read at each reminder. You can switch anytime.",
+        tr("onb.goal_title"),
+        tr("onb.goal_sub"),
         back,
-        footer = { PrimaryButton("Continue", onClick = next) },
+        footer = { PrimaryButton(tr("common.continue"), onClick = next) },
     ) {
         ReadingGoal.entries.forEach { goal -> GoalCard(goal, vm.state.goal == goal) { vm.setGoal(goal) } }
     }
@@ -202,10 +204,10 @@ private fun ReadInStep(vm: MainViewModel, back: () -> Unit, next: () -> Unit) {
     val sample = vm.quran.surah(1)?.verses?.firstOrNull()
     StepScaffold(
         2,
-        "How do you read the Quran?",
-        "We’ll show that large when you read. You can change it anytime with Aa.",
+        tr("onb.readin_title"),
+        tr("onb.readin_sub"),
         back,
-        footer = { PrimaryButton("Continue", onClick = next) },
+        footer = { PrimaryButton(tr("common.continue"), onClick = next) },
     ) {
         ReadIn.entries.forEach { option ->
             ReadInCard(option, sample, vm.state.readIn == option) { vm.update { it.copy(readIn = option) } }
@@ -216,9 +218,9 @@ private fun ReadInStep(vm: MainViewModel, back: () -> Unit, next: () -> Unit) {
 @Composable
 private fun ReadInCard(option: ReadIn, sample: Verse?, on: Boolean, onClick: () -> Unit) {
     val (title, detail) = when (option) {
-        ReadIn.ARABIC -> "I read Arabic" to "The Arabic is shown large."
-        ReadIn.TRANSLITERATION -> "I sound it out in Latin letters" to "For when you can’t read the Arabic script yet."
-        ReadIn.ENGLISH -> "I read for the meaning" to "The English meaning is shown large."
+        ReadIn.ARABIC -> tr("onb.readin.arabic") to tr("onb.readin.arabic_detail")
+        ReadIn.TRANSLITERATION -> tr("onb.readin.translit") to tr("onb.readin.translit_detail")
+        ReadIn.ENGLISH -> tr("onb.readin.meaning") to tr("onb.readin.meaning_detail")
     }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(T.Surface)
@@ -275,18 +277,18 @@ private fun AppsStep(vm: MainViewModel, back: () -> Unit, next: () -> Unit) {
 
     StepScaffold(
         3,
-        "Which apps pull you in?",
-        "Each time you open one, you’ll spend a few seconds with the Quran first. You can change them anytime.",
+        tr("onb.apps_title"),
+        tr("onb.apps_sub"),
         back,
         footer = {
-            PrimaryButton(if (count == 0) "Skip for now" else "Continue", onClick = next)
+            PrimaryButton(if (count == 0) tr("onb.skip") else tr("common.continue"), onClick = next)
         },
     ) {
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(if (count == 0) "No apps chosen yet" else "$count app${if (count == 1) "" else "s"} chosen", color = T.Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text("Social media, video, games…", color = T.Muted, fontSize = 14.sp)
+                    Text(if (count == 0) tr("onb.no_apps") else trp("onb.apps_chosen", count), color = T.Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("onb.apps_examples"), color = T.Muted, fontSize = 14.sp)
                 }
             }
             if (count > 0) {
@@ -295,25 +297,25 @@ private fun AppsStep(vm: MainViewModel, back: () -> Unit, next: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(14.dp))
-            SoftButton(if (count == 0) "Choose apps" else "Add or remove apps", Modifier.fillMaxWidth()) { showPicker = true }
+            SoftButton(if (count == 0) tr("onb.choose_apps") else tr("onb.edit_apps"), Modifier.fillMaxWidth()) { showPicker = true }
         }
         Card {
             Row(verticalAlignment = Alignment.Top) {
                 Icon(Icons.Default.AccessibilityNew, null, tint = T.Accent)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                    Text(if (serviceOn) "App pausing is on" else "Turn on app pausing", color = T.Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(if (serviceOn) tr("onb.pausing_on") else tr("onb.pausing_turn_on"), color = T.Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "Android needs Accessibility access to notice when a paused app opens. Tilawa can’t read your screen and never stores or sends what you use.",
+                        tr("onb.pausing_why"),
                         color = T.Muted, fontSize = 13.sp, lineHeight = 18.sp,
                     )
                     if (!serviceOn) {
                         Text(
-                            "Open Accessibility settings",
+                            tr("onb.open_a11y"),
                             color = T.Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
                                 .clickable(role = Role.Button) { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                         )
-                        Text("Find “Tilawa app guard” under Downloaded apps.", color = T.Muted, fontSize = 12.sp)
+                        Text(tr("onb.find_guard"), color = T.Muted, fontSize = 12.sp)
                     }
                 }
             }
@@ -329,11 +331,11 @@ private fun RemindersStep(vm: MainViewModel, back: () -> Unit, next: () -> Unit)
     ) { next() }
     StepScaffold(
         3,
-        "When should we remind you?",
-        "A gentle notification with your next few verses. Read them right away, or whenever you’re ready.",
+        tr("onb.remind_title"),
+        tr("onb.remind_sub"),
         back,
         footer = {
-            PrimaryButton("Turn on reminders") {
+            PrimaryButton(tr("onb.remind_on")) {
                 vm.update { it.copy(remindersOn = true) }
                 if (android.os.Build.VERSION.SDK_INT >= 33) {
                     permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -341,7 +343,7 @@ private fun RemindersStep(vm: MainViewModel, back: () -> Unit, next: () -> Unit)
                     next()
                 }
             }
-            PlainButton("Not now", Modifier.fillMaxWidth()) {
+            PlainButton(tr("common.not_now"), Modifier.fillMaxWidth()) {
                 vm.update { it.copy(remindersOn = false) }
                 next()
             }
@@ -357,24 +359,24 @@ private fun RemindersStep(vm: MainViewModel, back: () -> Unit, next: () -> Unit)
 private fun SurahStep(vm: MainViewModel, back: () -> Unit, browse: () -> Unit, start: () -> Unit) {
     val goal = vm.state.goal
     val title = when (goal) {
-        ReadingGoal.FAMILIAR -> "Which surah do you want to know well?"
-        ReadingGoal.REVIEW -> "Which surah have you memorized?"
-        ReadingGoal.MEANING -> "What would you like to read?"
+        ReadingGoal.FAMILIAR -> tr("onb.surah_title.familiar")
+        ReadingGoal.REVIEW -> tr("onb.surah_title.review")
+        ReadingGoal.MEANING -> tr("onb.surah_title.meaning")
     }
     val subtitle = when (goal) {
-        ReadingGoal.FAMILIAR -> "You’ll read it in small pieces, over and over, until it feels familiar."
-        ReadingGoal.REVIEW -> "Each time asks you to recall one verse. Verses you know well come back less often."
-        ReadingGoal.MEANING -> "Each time continues where you left off, with the English meaning first."
+        ReadingGoal.FAMILIAR -> tr("onb.surah_sub.familiar")
+        ReadingGoal.REVIEW -> tr("onb.surah_sub.review")
+        ReadingGoal.MEANING -> tr("onb.surah_sub.meaning")
     }
-    StepScaffold(4, title, subtitle, back, footer = { PrimaryButton("Start", onClick = start) }) {
+    StepScaffold(4, title, subtitle, back, footer = { PrimaryButton(tr("onb.start"), onClick = start) }) {
         val ids = Suggested.starters.map { it.first }.let { if (vm.state.selectedSurahId in it) it else listOf(vm.state.selectedSurahId) + it }
         ids.forEach { id ->
             val surah = vm.quran.surah(id) ?: return@forEach
             SurahChoice(surah, Suggested.starters.firstOrNull { it.first == id }?.second, vm.state.selectedSurahId == id) { vm.selectSurah(id) }
         }
-        PlainButton("Browse all 114 surahs", onClick = browse)
+        PlainButton(tr("onb.browse_all"), onClick = browse)
         Spacer(Modifier.height(4.dp))
-        Text("Reading session length", color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(tr("settings.session_length"), color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Segmented(ReadingSessionLength.entries.map { it to it.label }, vm.state.readingSessionLength) { v ->
             vm.update { it.copy(readingSessionLength = v) }
         }
@@ -392,8 +394,8 @@ private fun SurahChoice(surah: Surah, note: String?, on: Boolean, onClick: () ->
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(surah.name, color = T.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Text(listOfNotNull("${surah.totalVerses} verses", note).joinToString(" · "), color = T.Muted, fontSize = 13.sp)
+            Text(surah.title, color = T.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(listOfNotNull(trp("count.verses", surah.totalVerses), note).joinToString(" · "), color = T.Muted, fontSize = 13.sp)
         }
         Text(surah.nameArabic, color = if (on) T.Accent else T.MutedStrong, fontFamily = ArabicFont, fontSize = 22.sp)
     }

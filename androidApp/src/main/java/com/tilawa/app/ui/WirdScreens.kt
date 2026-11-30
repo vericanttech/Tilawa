@@ -1,5 +1,7 @@
 package com.tilawa.app.ui
 
+import com.tilawa.app.i18n.trp
+import com.tilawa.app.i18n.tr
 import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -81,35 +83,35 @@ fun WirdCard(vm: MainViewModel, items: List<WirdItem>, now: Long, onSetUp: () ->
     val state = vm.state
     if (items.isEmpty()) {
         Card {
-            Overline("My wird")
+            Overline(tr("wird.title"))
             Spacer(Modifier.height(8.dp))
-            Text("Read Al-Kahf every Friday", color = T.Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(tr("wird.promo"), color = T.Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Add the surahs you read regularly. On their day, your reminders go through them, a few verses at a time.",
+                tr("wird.promo_sub"),
                 color = T.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp),
             )
             Spacer(Modifier.height(16.dp))
-            SoftButton("Set up my wird", Modifier.fillMaxWidth(), onClick = onSetUp)
+            SoftButton(tr("wird.set_up"), Modifier.fillMaxWidth(), onClick = onSetUp)
         }
         return
     }
     val due = items.filter { it.isAvailable(now) }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Overline(if (due.isEmpty()) "My wird" else "Today’s wird")
+            Overline(if (due.isEmpty()) tr("wird.title") else tr("gate.todays_wird"))
             Spacer(Modifier.weight(1f))
             Text(
-                "Edit", color = T.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                tr("common.edit"), color = T.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onSetUp).padding(4.dp),
             )
         }
         if (due.isEmpty()) {
             val next = items.mapNotNull { item -> Wird.nextDueDay(item)?.let { item to it } }.minByOrNull { it.second }
             Spacer(Modifier.height(6.dp))
-            Text("Nothing due today", color = T.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("wird.nothing_due"), color = T.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             if (next != null) {
-                val name = vm.quran.surah(next.first.surahId)?.name.orEmpty()
-                Text("Next: $name · ${dayName(next.second)}", color = T.Muted, fontSize = 14.sp)
+                val name = vm.quran.surah(next.first.surahId)?.title.orEmpty()
+                Text(tr("wird.next", name, dayName(next.second)), color = T.Muted, fontSize = 14.sp)
             }
             return@Card
         }
@@ -121,11 +123,11 @@ fun WirdCard(vm: MainViewModel, items: List<WirdItem>, now: Long, onSetUp: () ->
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(surah.name, color = T.Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(surah.title, color = T.Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text("  ${surah.nameArabic}", color = T.Muted, fontFamily = ArabicFont, fontSize = 16.sp)
                     }
                     Text(
-                        if (done) "Done for today · ${surah.totalVerses} verses" else "$upTo of ${surah.totalVerses} verses",
+                        if (done) tr("wird.done_today", trp("count.verses", surah.totalVerses)) else tr("wird.progress", upTo, trp("count.verses", surah.totalVerses)),
                         color = T.Muted, fontSize = 13.sp,
                     )
                     LineProgress(upTo.toFloat() / surah.totalVerses)
@@ -133,11 +135,11 @@ fun WirdCard(vm: MainViewModel, items: List<WirdItem>, now: Long, onSetUp: () ->
                 Spacer(Modifier.width(14.dp))
                 if (done) {
                     Box(Modifier.size(40.dp).clip(CircleShape).background(T.Accent), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Check, "Done", tint = Color.White, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Check, tr("common.done"), tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                 } else {
                     Text(
-                        if (upTo == 0) "Read" else "Continue",
+                        if (upTo == 0) tr("wird.read") else tr("wird.continue"),
                         color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clip(CircleShape).background(T.Accent)
                             .clickable(role = Role.Button) { vm.showGate(null, wirdId = item.id) }
@@ -147,7 +149,7 @@ fun WirdCard(vm: MainViewModel, items: List<WirdItem>, now: Long, onSetUp: () ->
             }
         }
         Text(
-            "Reminders today go through this first. Tap Keep reading to finish it in one sitting.",
+            tr("wird.first_hint"),
             color = T.Muted, fontSize = 12.sp, lineHeight = 16.sp,
         )
     }
@@ -156,8 +158,8 @@ fun WirdCard(vm: MainViewModel, items: List<WirdItem>, now: Long, onSetUp: () ->
 private fun dayName(day: Long): String {
     val today = Stats.today()
     return when (day - today) {
-        1L -> "tomorrow"
-        else -> LocalDate.ofEpochDay(day).dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+        1L -> tr("due.tomorrow")
+        else -> LocalDate.ofEpochDay(day).dayOfWeek.getDisplayName(TextStyle.FULL, com.tilawa.app.i18n.L10n.locale)
     }
 }
 
@@ -172,14 +174,15 @@ fun WirdSettings(vm: MainViewModel, onEdit: (WirdItem?) -> Unit) {
     Card(padding = 0.dp, radius = 20.dp) {
         state.wird.forEachIndexed { i, item ->
             val surah = vm.quran.surah(item.surahId)
-            val locked = !state.isPro && i >= Wird.FREE_LIMIT
+            // Tilawa Plus is off for now, so nothing is locked: was `!state.isPro && i >= Wird.FREE_LIMIT`.
+            val locked = false
             if (i > 0) Hairline()
             Row(
                 Modifier.fillMaxWidth().clickable { onEdit(item) }.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(surah?.name.orEmpty(), color = if (locked) T.Muted else T.Ink, fontSize = 16.sp)
+                    Text(surah?.title.orEmpty(), color = if (locked) T.Muted else T.Ink, fontSize = 16.sp)
                     Text(if (locked) "${item.scheduleLabel} · needs Tilawa Plus" else item.fullLabel, color = T.Muted, fontSize = 13.sp)
                 }
                 Text(surah?.nameArabic.orEmpty(), color = if (locked) T.Outline else T.Accent, fontFamily = ArabicFont, fontSize = 20.sp)
@@ -191,27 +194,28 @@ fun WirdSettings(vm: MainViewModel, onEdit: (WirdItem?) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Default.Add, null, tint = T.Accent, modifier = Modifier.size(20.dp))
-            Text("Add to my wird", color = T.Accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp).weight(1f))
+            Text(tr("wird.add"), color = T.Accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp).weight(1f))
             if (!Wird.canAdd(state)) PlusBadge()
         }
         if (state.wird.size > 1) {
             Text(
-                "On a day with more than one, they’re read in this order. Open one to move it.",
+                tr("wird.order_hint"),
                 color = T.Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
             )
         }
     }
-    if (debuggable) {
-        // Billing isn't built yet: lets us try Plus on test builds only.
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.StreakTint)
-                .clickable { vm.update { it.copy(isPro = !it.isPro) } }.padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Tilawa Plus (test builds only)", color = T.Ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            Switch(state.isPro, null, colors = tilawaSwitchColors())
-        }
-    }
+    // Tilawa Plus is off for now (see Wird.canAdd). Its test-build switch, for when it comes back:
+    // if (debuggable) {
+    //     // Billing isn't built yet: lets us try Plus on test builds only.
+    //     Row(
+    //         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.StreakTint)
+    //             .clickable { vm.update { it.copy(isPro = !it.isPro) } }.padding(horizontal = 16.dp, vertical = 10.dp),
+    //         verticalAlignment = Alignment.CenterVertically,
+    //     ) {
+    //         Text("Tilawa Plus (test builds only)", color = T.Ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+    //         Switch(state.isPro, null, colors = tilawaSwitchColors())
+    //     }
+    // }
 }
 
 @Composable
@@ -261,8 +265,8 @@ fun WirdEditorSheet(vm: MainViewModel, editing: WirdItem?, dismiss: () -> Unit) 
             }
             when (step) {
                 EditorStep.PRESETS -> {
-                    Text("Add to my wird", color = T.Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("Reminders go through it on its days.", color = T.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp, bottom = 14.dp))
+                    Text(tr("wird.add"), color = T.Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("wird.add_sub"), color = T.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp, bottom = 14.dp))
                     val taken = state.wird.map { it.surahId }.toSet()
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Wird.presets.filter { it.surahId !in taken }.forEach { preset ->
@@ -284,23 +288,23 @@ fun WirdEditorSheet(vm: MainViewModel, editing: WirdItem?, dismiss: () -> Unit) 
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(preset.note, color = T.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("${surah.totalVerses} verses", color = T.Muted, fontSize = 13.sp)
+                                    Text(trp("count.verses", surah.totalVerses), color = T.Muted, fontSize = 13.sp)
                                 }
                                 Text(surah.nameArabic, color = T.Accent, fontFamily = ArabicFont, fontSize = 20.sp)
                             }
                         }
                     }
                     Spacer(Modifier.height(6.dp))
-                    PlainButton("Choose another surah") { step = EditorStep.SURAHS }
+                    PlainButton(tr("wird.choose_another")) { step = EditorStep.SURAHS }
                 }
 
                 EditorStep.SURAHS -> {
-                    SheetBack("Choose a surah") { step = EditorStep.PRESETS }
+                    SheetBack(tr("wird.choose_surah")) { step = EditorStep.PRESETS }
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
                         leadingIcon = { Icon(Icons.Default.Search, null) },
-                        placeholder = { Text("Search surahs") },
+                        placeholder = { Text(tr("wird.search")) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -312,7 +316,7 @@ fun WirdEditorSheet(vm: MainViewModel, editing: WirdItem?, dismiss: () -> Unit) 
                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     )
                     val list = vm.quran.surahs.filter {
-                        query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) || it.id.toString() == query.trim()
+                        query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) || it.nameArabic.contains(query.trim()) || it.id.toString() == query.trim()
                     }
                     LazyColumn(Modifier.heightIn(max = 420.dp)) {
                         items(list, key = { it.id }) { surah ->
@@ -327,7 +331,7 @@ fun WirdEditorSheet(vm: MainViewModel, editing: WirdItem?, dismiss: () -> Unit) 
                                 Text("${surah.id}", color = T.Muted, fontSize = 13.sp, modifier = Modifier.width(36.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(surah.name, color = T.Ink, fontSize = 16.sp)
-                                    Text("${surah.totalVerses} verses", color = T.Muted, fontSize = 12.sp)
+                                    Text(trp("count.verses", surah.totalVerses), color = T.Muted, fontSize = 12.sp)
                                 }
                                 Text(surah.nameArabic, color = T.MutedStrong, fontFamily = ArabicFont, fontSize = 18.sp)
                             }
@@ -343,9 +347,9 @@ fun WirdEditorSheet(vm: MainViewModel, editing: WirdItem?, dismiss: () -> Unit) 
                             onDismissRequest = { pickingTime = false },
                             containerColor = T.Surface,
                             confirmButton = {
-                                TextButton({ minutes = picker.hour * 60 + picker.minute; pickingTime = false }) { Text("Set", color = T.Accent) }
+                                TextButton({ minutes = picker.hour * 60 + picker.minute; pickingTime = false }) { Text(tr("wird.set"), color = T.Accent) }
                             },
-                            dismissButton = { TextButton({ pickingTime = false }) { Text("Cancel", color = T.Muted) } },
+                            dismissButton = { TextButton({ pickingTime = false }) { Text(tr("common.cancel"), color = T.Muted) } },
                             text = {
                                 TimePicker(
                                     picker,
@@ -360,34 +364,34 @@ fun WirdEditorSheet(vm: MainViewModel, editing: WirdItem?, dismiss: () -> Unit) 
                             },
                         )
                     }
-                    if (editing == null) SheetBack(surah?.name.orEmpty()) { step = if (fromPreset) EditorStep.PRESETS else EditorStep.SURAHS }
-                    else Text(surah?.name.orEmpty(), color = T.Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+                    if (editing == null) SheetBack(surah?.title.orEmpty()) { step = if (fromPreset) EditorStep.PRESETS else EditorStep.SURAHS }
+                    else Text(surah?.title.orEmpty(), color = T.Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
                     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text("When do you read it?", color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Segmented(listOf(true to "On certain days", false to "Every few days"), byWeekday) { byWeekday = it }
+                        Text(tr("wird.when"), color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Segmented(listOf(true to tr("wird.certain_days"), false to tr("wird.every_few")), byWeekday) { byWeekday = it }
                         if (byWeekday) {
                             WeekdayPicker(weekdays) { weekdays = it }
                             Text(
-                                if (weekdays.size == 7) "Every day" else WirdItem(0, 0, weekdays).scheduleLabel,
+                                if (weekdays.size == 7) tr("schedule.every_day") else WirdItem(0, 0, weekdays).scheduleLabel,
                                 color = T.Muted, fontSize = 13.sp,
                             )
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Every", color = T.Ink, fontSize = 16.sp)
+                                Text(tr("wird.every"), color = T.Ink, fontSize = 16.sp)
                                 Spacer(Modifier.width(12.dp))
-                                StepperButton(Icons.Default.Remove, "Fewer days") { everyDays = (everyDays - 1).coerceAtLeast(1) }
+                                StepperButton(Icons.Default.Remove, tr("wird.fewer_days")) { everyDays = (everyDays - 1).coerceAtLeast(1) }
                                 Text("$everyDays", color = T.Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.width(44.dp))
-                                StepperButton(Icons.Default.Add, "More days") { everyDays = (everyDays + 1).coerceAtMost(14) }
+                                StepperButton(Icons.Default.Add, tr("wird.more_days")) { everyDays = (everyDays + 1).coerceAtMost(14) }
                                 Spacer(Modifier.width(12.dp))
-                                Text(if (everyDays == 1) "day" else "days", color = T.Ink, fontSize = 16.sp)
+                                Text(trp("wird.days_word", everyDays), color = T.Ink, fontSize = 16.sp)
                             }
-                            Text("Starting today.", color = T.Muted, fontSize = 13.sp)
+                            Text(tr("wird.starting_today"), color = T.Muted, fontSize = 13.sp)
                         }
-                        Text("Remind me", color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
-                        Segmented(listOf(true to "At a set time", false to "With my reminders"), atTime) { atTime = it }
+                        Text(tr("wird.remind_me"), color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+                        Segmented(listOf(true to tr("wird.at_time"), false to tr("wird.with_reminders")), atTime) { atTime = it }
                         if (atTime) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("At", color = T.Ink, fontSize = 16.sp)
+                                Text(tr("wird.at"), color = T.Ink, fontSize = 16.sp)
                                 Spacer(Modifier.width(12.dp))
                                 Text(
                                     WirdItem.timeLabel(minutes),
@@ -397,12 +401,12 @@ fun WirdEditorSheet(vm: MainViewModel, editing: WirdItem?, dismiss: () -> Unit) 
                                         .padding(horizontal = 16.dp, vertical = 10.dp),
                                 )
                             }
-                            Text("This wird appears on Today and sends a reminder at the time you choose.", color = T.Muted, fontSize = 13.sp)
+                            Text(tr("wird.at_time_hint"), color = T.Muted, fontSize = 13.sp)
                         } else {
-                            Text("Your regular reminders go through it on its days.", color = T.Muted, fontSize = 13.sp)
+                            Text(tr("wird.with_hint"), color = T.Muted, fontSize = 13.sp)
                         }
                         val valid = !byWeekday || weekdays.isNotEmpty()
-                        PrimaryButton(if (editing == null) "Add to my wird" else "Save", enabled = valid) {
+                        PrimaryButton(if (editing == null) tr("wird.add") else tr("common.save"), enabled = valid) {
                             val days = if (byWeekday) weekdays else emptySet()
                             val every = if (byWeekday) 0 else everyDays
                             val remindAt = if (atTime) minutes else null
@@ -420,12 +424,12 @@ fun WirdEditorSheet(vm: MainViewModel, editing: WirdItem?, dismiss: () -> Unit) 
                         if (editing != null) {
                             if (state.wird.size > 1) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    SoftButton("Read earlier", Modifier.weight(1f)) { vm.moveWird(editing.id, -1) }
-                                    SoftButton("Read later", Modifier.weight(1f)) { vm.moveWird(editing.id, 1) }
+                                    SoftButton(tr("wird.earlier"), Modifier.weight(1f)) { vm.moveWird(editing.id, -1) }
+                                    SoftButton(tr("wird.later"), Modifier.weight(1f)) { vm.moveWird(editing.id, 1) }
                                 }
                             }
                             Text(
-                                "Remove from my wird",
+                                tr("wird.remove"),
                                 color = T.Danger, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                                     .clickable(role = Role.Button) { vm.removeWird(editing.id); dismiss() }
@@ -442,7 +446,7 @@ fun WirdEditorSheet(vm: MainViewModel, editing: WirdItem?, dismiss: () -> Unit) 
 @Composable
 private fun SheetBack(title: String, back: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
-        CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onClick = back)
+        CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, tr("common.back"), onClick = back)
         Text(title, color = T.Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
     }
 }
@@ -463,7 +467,8 @@ private fun WeekdayPicker(selected: Set<Int>, onChange: (Set<Int>) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         (1..7).forEach { day ->
             val on = day in selected
-            val name = java.time.DayOfWeek.of(day).getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+            val name = java.time.DayOfWeek.of(day).getDisplayName(TextStyle.FULL, com.tilawa.app.i18n.L10n.locale)
+            val letter = java.time.DayOfWeek.of(day).getDisplayName(TextStyle.NARROW, com.tilawa.app.i18n.L10n.locale)
             Box(
                 Modifier.size(40.dp).clip(CircleShape)
                     .background(if (on) T.Accent else T.Surface)
@@ -472,7 +477,7 @@ private fun WeekdayPicker(selected: Set<Int>, onChange: (Set<Int>) -> Unit) {
                     .semantics { contentDescription = name; this.selected = on },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(name.take(1), color = if (on) Color.White else T.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(letter, color = if (on) Color.White else T.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }

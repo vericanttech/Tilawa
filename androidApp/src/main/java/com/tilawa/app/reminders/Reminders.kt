@@ -1,5 +1,7 @@
 package com.tilawa.app.reminders
 
+import com.tilawa.app.i18n.trp
+import com.tilawa.app.i18n.tr
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -109,8 +111,8 @@ object Reminders {
         val content = wirdId?.let { wirdContent(state, quran, it) } ?: content(state, quran) ?: return
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Reading reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "A few verses every few hours"
+            NotificationChannel(CHANNEL_ID, tr("notif.channel"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr("notif.channel_desc")
             },
         )
         val open = PendingIntent.getActivity(
@@ -148,8 +150,8 @@ object Reminders {
         val upTo = Wird.upTo(state, item)
         val verses = Wird.nextVerses(surah, upTo, state)
         if (verses.isEmpty()) return null
-        val title = if (upTo == 0) "Time for your wird · ${surah.name}" else "Continue your wird · ${surah.name}"
-        return reading(title, surah.name, surah.id, verses, state)
+        val title = tr(if (upTo == 0) "notif.wird_start" else "notif.wird_continue", surah.title)
+        return reading(title, surah.title, surah.id, verses, state)
     }
 
     /** The verses the reminder offers: today's wird first, else the main surah (a recall in muraja'ah). */
@@ -158,18 +160,18 @@ object Reminders {
             val surah = quran.surah(item.surahId) ?: return@let
             val verses = Wird.nextVerses(surah, Wird.upTo(state, item), state)
             if (verses.isEmpty()) return@let
-            return reading("Today’s wird · ${surah.name}", surah.name, surah.id, verses, state)
+            return reading(tr("notif.wird_today", surah.title), surah.title, surah.id, verses, state)
         }
         val surah = quran.surah(state.selectedSurahId) ?: return null
         if (state.goal == ReadingGoal.REVIEW) {
             val verse = Stats.nextReviewVerse(surah, state) ?: return null
-            val text = "Can you recall ayah ${verse.id}? About 15 seconds."
-            return Content("Quick muraja’ah · ${surah.name}", text, text, "Review now")
+            val text = tr("notif.recall", verse.id)
+            return Content(tr("notif.quick_review", surah.title), text, text, tr("action.review_now"))
         }
         // The same page the reading opens on.
         val verses = surah.versesIn(surah.page(state.currentChunkIndex, state))
         if (verses.isEmpty()) return null
-        return reading("A few verses of ${surah.name}", surah.name, surah.id, verses, state)
+        return reading(tr("notif.few_verses", surah.title), surah.title, surah.id, verses, state)
     }
 
     private fun reading(title: String, name: String, surahId: Int, verses: List<Verse>, state: AppState): Content {
@@ -181,12 +183,12 @@ object Reminders {
             ReadIn.ENGLISH -> first.translation ?: first.transliteration
         }
         val range = if (verses.size == 1) "$surahId:${first.id}" else "$surahId:${first.id}–${verses.last().id}"
-        val count = if (verses.size == 1) "1 verse" else "${verses.size} verses"
+        val count = trp("count.verses", verses.size)
         return Content(
             title = title,
             text = line,
             bigText = "$line\n\n$name $range · $count",
-            action = "Read",
+            action = tr("action.read"),
         )
     }
 

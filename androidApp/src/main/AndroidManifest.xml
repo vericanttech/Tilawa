@@ -63,5 +63,14 @@
             only allows Accessibility services for accessibility. To bring it back, restore the <service> entry
             from git history and set Features.APP_PAUSING = true.
         -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
     </application>
 </manifest>

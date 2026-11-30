@@ -1,5 +1,7 @@
 package com.tilawa.app.widget
 
+import com.tilawa.app.i18n.trp
+import com.tilawa.app.i18n.tr
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -59,14 +61,14 @@ class ReadingWidget : AppWidgetProvider() {
         private fun snapshot(state: AppState, quran: QuranRepository): Snapshot {
             val surah = quran.surah(state.selectedSurahId)
             if (!state.hasCompletedOnboarding || surah == null) {
-                return Snapshot("Continue Reading", "Choose a surah to get started.", false, "Open Tilawa", true)
+                return Snapshot(tr("widget.continue"), tr("widget.choose"), false, tr("widget.open"), true)
             }
             if (state.goal == ReadingGoal.REVIEW) {
-                return Snapshot(surah.name, "A moment for Muraja’ah", false, "Review now", true)
+                return Snapshot(surah.title, tr("widget.review_moment"), false, tr("action.review_now"), true)
             }
             val chunk = surah.chunks.getOrNull(state.currentChunkIndex) ?: surah.chunks.firstOrNull()
             val verses = chunk?.ayahIds.orEmpty().mapNotNull { id -> surah.verses.firstOrNull { it.id == id } }.take(3)
-            if (verses.isEmpty()) return Snapshot(surah.name, "Pick up where you left off.", false, "Continue reading", true)
+            if (verses.isEmpty()) return Snapshot(surah.title, tr("widget.pick_up"), false, tr("widget.continue"), true)
             // The translation is shown as it is (QuranEnc asks it isn't changed); without it, the Arabic.
             val isArabic = state.readIn == ReadIn.ARABIC || (state.readIn == ReadIn.ENGLISH && verses.any { it.translation == null })
             val text = verses.joinToString("  ·  ") { verse ->
@@ -78,8 +80,8 @@ class ReadingWidget : AppWidgetProvider() {
             }
             val first = verses.first().id
             val last = verses.last().id
-            val ref = if (first == last) "Ayah ${surah.id}:$first" else "Ayahs ${surah.id}:$first–$last"
-            return Snapshot(surah.name, text, isArabic, ref, false)
+            val ref = if (first == last) tr("ref.ayah", "${surah.id}:$first") else tr("ref.ayahs", "${surah.id}:$first–$last")
+            return Snapshot(surah.title, text, isArabic, ref, false)
         }
 
         private fun views(context: Context): RemoteViews {

@@ -1,5 +1,8 @@
 package com.tilawa.app.data
 
+import com.tilawa.app.i18n.trp
+import com.tilawa.app.i18n.tr
+
 /** Wird (الورد) rules: what's due today, how far the person got, and recording reading. */
 object Wird {
     /** Free users keep one wird; more is Tilawa Plus. */
@@ -7,21 +10,28 @@ object Wird {
 
     /** One-tap suggestions for the common ones. */
     /** [remindAt]: suggested reminder time, minutes after midnight. */
-    data class Preset(val surahId: Int, val weekdays: Set<Int> = emptySet(), val everyDays: Int = 0, val note: String, val remindAt: Int = 9 * 60)
+    data class Preset(val surahId: Int, val weekdays: Set<Int> = emptySet(), val everyDays: Int = 0, private val noteKey: String, val remindAt: Int = 9 * 60) {
+        val note: String get() = tr(noteKey)
+    }
 
     val presets = listOf(
-        Preset(18, weekdays = setOf(5), note = "Al-Kahf on Fridays", remindAt = 9 * 60),
-        Preset(67, everyDays = 1, note = "Al-Mulk every night", remindAt = 21 * 60),
-        Preset(36, everyDays = 2, note = "Ya-Sin every 2 days", remindAt = 7 * 60),
-        Preset(56, everyDays = 1, note = "Al-Waqi'ah every night", remindAt = 21 * 60),
-        Preset(32, everyDays = 1, note = "As-Sajdah every night", remindAt = 21 * 60),
+        Preset(18, weekdays = setOf(5), noteKey = "preset.kahf", remindAt = 9 * 60),
+        Preset(67, everyDays = 1, noteKey = "preset.mulk", remindAt = 21 * 60),
+        Preset(36, everyDays = 2, noteKey = "preset.yasin", remindAt = 7 * 60),
+        Preset(56, everyDays = 1, noteKey = "preset.waqiah", remindAt = 21 * 60),
+        Preset(32, everyDays = 1, noteKey = "preset.sajdah", remindAt = 21 * 60),
     )
 
-    fun canAdd(state: AppState): Boolean = state.isPro || state.wird.size < FREE_LIMIT
+    // Tilawa Plus is off for now: every wird is free and as many as you like. To bring it back, restore
+    // these two and the commented-out pieces in WirdScreens.kt (the test-build switch).
+    // fun canAdd(state: AppState): Boolean = state.isPro || state.wird.size < FREE_LIMIT
+    // fun activeItems(state: AppState): List<WirdItem> =
+    //     if (state.isPro) state.wird else state.wird.take(FREE_LIMIT)
+    @Suppress("UNUSED_PARAMETER")
+    fun canAdd(state: AppState): Boolean = true
 
-    /** Items that count: all of them with Plus, otherwise the first [FREE_LIMIT]. */
-    fun activeItems(state: AppState): List<WirdItem> =
-        if (state.isPro) state.wird else state.wird.take(FREE_LIMIT)
+    /** Items that count: all of them (with Tilawa Plus back, only the first [FREE_LIMIT] without it). */
+    fun activeItems(state: AppState): List<WirdItem> = state.wird
 
     /** Due today and, for a wird with a time, from that time on. */
     fun available(state: AppState, now: Long = System.currentTimeMillis()): List<WirdItem> =

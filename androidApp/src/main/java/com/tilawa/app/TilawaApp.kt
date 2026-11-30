@@ -1,5 +1,10 @@
 package com.tilawa.app
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
+import com.tilawa.app.i18n.L10n
+import com.tilawa.app.i18n.tr
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,14 +38,21 @@ import com.tilawa.app.ui.T
 import com.tilawa.app.ui.TilawaTheme
 import com.tilawa.app.ui.TodayScreen
 
-private enum class Tab(val label: String) { TODAY("Today"), SURAHS("Surahs"), PROGRESS("Progress"), SETTINGS("Settings") }
+private enum class Tab(private val key: String) {
+    TODAY("tab.today"), SURAHS("tab.surahs"), PROGRESS("tab.progress"), SETTINGS("tab.settings");
+
+    val label: String get() = tr(key)
+}
 
 @Composable
 fun TilawaApp(vm: MainViewModel) = TilawaTheme {
-    when {
-        !vm.state.hasCompletedOnboarding -> OnboardingScreen(vm)
-        vm.gatePackage != null -> GateScreen(vm)
-        else -> MainTabs(vm)
+    // Arabic lays the app out right to left (the Quran text sets its own direction either way).
+    CompositionLocalProvider(LocalLayoutDirection provides if (L10n.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+        when {
+            !vm.state.hasCompletedOnboarding -> OnboardingScreen(vm)
+            vm.gatePackage != null -> GateScreen(vm)
+            else -> MainTabs(vm)
+        }
     }
 }
 

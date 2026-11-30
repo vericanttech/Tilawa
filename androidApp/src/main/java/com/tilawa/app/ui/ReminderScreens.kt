@@ -1,5 +1,7 @@
 package com.tilawa.app.ui
 
+import com.tilawa.app.i18n.trp
+import com.tilawa.app.i18n.tr
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -53,25 +55,27 @@ import java.util.Locale
 
 /** "8 AM", "12 PM", "Midnight". */
 fun hourLabel(hour: Int): String = when (hour) {
-    0, 24 -> "Midnight"
-    12 -> "Noon"
-    else -> "${if (hour % 12 == 0) 12 else hour % 12} ${if (hour < 12) "AM" else "PM"}"
+    0, 24 -> tr("time.midnight")
+    12 -> tr("time.noon")
+    else -> if (com.tilawa.app.i18n.L10n.language == com.tilawa.app.data.Language.FRENCH) "$hour h" else java.time.LocalTime.of(hour, 0)
+        .format(DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).withLocale(com.tilawa.app.i18n.L10n.locale))
+        .replace(":00", "")
 }
 
 /** "Every 2 hours · 8 AM – 10 PM". */
 fun reminderSummary(state: AppState): String {
-    val every = if (state.remindEveryHours == 1) "Every hour" else "Every ${state.remindEveryHours} hours"
-    return "$every · ${hourLabel(state.remindFrom)} – ${hourLabel(state.remindUntil)}"
+    return tr("remind.summary", trp("remind.every_hours", state.remindEveryHours), hourLabel(state.remindFrom), hourLabel(state.remindUntil))
 }
 
 private fun nextLabel(at: Long): String {
     val zone = ZoneId.systemDefault()
     val time = Instant.ofEpochMilli(at).atZone(zone)
-    val clock = time.format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))
+    val locale = com.tilawa.app.i18n.L10n.locale
+    val clock = time.format(DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).withLocale(locale))
     return when (time.toLocalDate()) {
-        LocalDate.now(zone) -> "Next at $clock"
-        LocalDate.now(zone).plusDays(1) -> "Next tomorrow at $clock"
-        else -> "Next ${time.format(DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH))} at $clock"
+        LocalDate.now(zone) -> tr("remind.next_at", clock)
+        LocalDate.now(zone).plusDays(1) -> tr("remind.next_tomorrow", clock)
+        else -> tr("remind.next_day", time.format(DateTimeFormatter.ofPattern("EEEE", locale)), clock)
     }
 }
 
@@ -84,9 +88,9 @@ fun ReminderCard(vm: MainViewModel) {
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Reminders", color = T.Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(tr("remind.title"), color = T.Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (state.remindersOn) reminderSummary(state) else "Off · a few verses every few hours",
+                    if (state.remindersOn) reminderSummary(state) else tr("remind.off_summary"),
                     color = T.Muted, fontSize = 13.sp,
                 )
             }
@@ -120,7 +124,7 @@ fun NotificationsBlocked() {
     ) {
         Icon(Icons.Default.NotificationsOff, null, tint = T.Streak)
         Text(
-            "Notifications are off for Tilawa, so reminders can’t reach you. Tap to allow them.",
+            tr("remind.notifs_off"),
             color = T.Ink, fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp),
         )
     }
@@ -131,20 +135,20 @@ fun NotificationsBlocked() {
 fun ReminderOptions(vm: MainViewModel) {
     val state = vm.state
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("How often", color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Segmented(listOf(1 to "1 hour", 2 to "2 hours", 3 to "3 hours", 4 to "4 hours"), state.remindEveryHours) { v ->
+        Text(tr("remind.how_often"), color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Segmented((1..4).map { it to trp("remind.hours", it) }, state.remindEveryHours) { v ->
             vm.update { it.copy(remindEveryHours = v) }
         }
-        Text("Between", color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
-        HourStepper("From", state.remindFrom,
+        Text(tr("remind.between"), color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+        HourStepper(tr("remind.from"), state.remindFrom,
             down = { vm.update { it.copy(remindFrom = (it.remindFrom - 1).coerceAtLeast(0)) } },
             up = { vm.update { it.copy(remindFrom = (it.remindFrom + 1).coerceAtMost(it.remindUntil - 1)) } },
         )
-        HourStepper("Until", state.remindUntil,
+        HourStepper(tr("remind.until"), state.remindUntil,
             down = { vm.update { it.copy(remindUntil = (it.remindUntil - 1).coerceAtLeast(it.remindFrom + 1)) } },
             up = { vm.update { it.copy(remindUntil = (it.remindUntil + 1).coerceAtMost(24)) } },
         )
-        Text("Quiet the rest of the time. Reading in the app moves the next reminder later.", color = T.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        Text(tr("remind.quiet"), color = T.Muted, fontSize = 13.sp, lineHeight = 18.sp)
     }
 }
 
@@ -155,9 +159,9 @@ private fun HourStepper(label: String, hour: Int, down: () -> Unit, up: () -> Un
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = T.Muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
-        RoundStep(Icons.Default.Remove, "Earlier", down)
+        RoundStep(Icons.Default.Remove, tr("remind.earlier"), down)
         Text(hourLabel(hour), color = T.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.width(92.dp))
-        RoundStep(Icons.Default.Add, "Later", up)
+        RoundStep(Icons.Default.Add, tr("remind.later"), up)
     }
 }
 
@@ -186,14 +190,14 @@ fun ReminderPreview(vm: MainViewModel) {
             Box(Modifier.size(20.dp).clip(RoundedCornerShape(6.dp)).background(T.Accent), contentAlignment = Alignment.Center) {
                 Text("ا", color = Color.White, fontFamily = ArabicFont, fontSize = 12.sp)
             }
-            Text("  Tilawa · now", color = T.Muted, fontSize = 12.sp)
+            Text(tr("remind.preview_app"), color = T.Muted, fontSize = 12.sp)
         }
         Text(
-            if (review) "Quick muraja’ah · ${surah.name}" else "A few verses of ${surah.name}",
+            if (review) tr("notif.quick_review", surah.title) else tr("notif.few_verses", surah.title),
             color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
         )
         if (review) {
-            Text("Can you recall the next ayah? About 15 seconds.", color = T.Muted, fontSize = 14.sp)
+            Text(tr("remind.preview_recall"), color = T.Muted, fontSize = 14.sp)
         } else when (state.readIn) {
             ReadIn.ARABIC -> CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Text(verse.text, color = T.InkSoft, fontFamily = ArabicFont, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())

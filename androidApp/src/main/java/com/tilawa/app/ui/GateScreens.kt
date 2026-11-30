@@ -1,5 +1,7 @@
 package com.tilawa.app.ui
 
+import com.tilawa.app.i18n.trp
+import com.tilawa.app.i18n.tr
 import androidx.compose.foundation.border
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -107,7 +109,7 @@ fun GateScreen(vm: MainViewModel) {
 private fun GateHeader(title: String, onClose: (() -> Unit)?, trailing: @Composable () -> Unit = { Spacer(Modifier.size(44.dp)) }) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onClose != null) {
-            QuietIcon("Close", onClose) { Icon(Icons.Default.Close, null, tint = T.Muted, modifier = Modifier.size(20.dp)) }
+            QuietIcon(tr("common.close"), onClose) { Icon(Icons.Default.Close, null, tint = T.Muted, modifier = Modifier.size(20.dp)) }
         } else {
             Spacer(Modifier.size(44.dp))
         }
@@ -175,7 +177,7 @@ internal fun VerseMark(number: Int) {
     Box(
         Modifier.size(28.dp)
             .drawBehind { drawCircle(T.Accent.copy(alpha = 0.45f), radius = size.minDimension / 2 - 0.5.dp.toPx(), style = Stroke(1.dp.toPx())) }
-            .semantics { contentDescription = "Ayah $number" },
+            .semantics { contentDescription = tr("gate.ayah_mark", number) },
         contentAlignment = Alignment.Center,
     ) { Text(number.toString(), color = T.Accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
 }
@@ -266,15 +268,15 @@ private fun ReadingScreen(vm: MainViewModel) {
 
     val range = when {
         verses.isEmpty() -> ""
-        verses.size == 1 -> "Ayah ${verses.first().id} of ${surah.totalVerses}"
-        else -> "Ayahs ${verses.first().id}–${verses.last().id} of ${surah.totalVerses}"
+        verses.size == 1 -> tr("gate.range_one", verses.first().id, surah.totalVerses)
+        else -> tr("gate.range", verses.first().id, verses.last().id, surah.totalVerses)
     }
     val sessionCount = read.sumOf { it.verses.size }
 
     Column(Modifier.fillMaxSize().background(T.Paper).statusBarsPadding().navigationBarsPadding()) {
-        GateHeader("Surah ${surah.name}", if (canClose) vm::dismissGate else null) {
+        GateHeader(tr("gate.surah", surah.title), if (canClose) vm::dismissGate else null) {
             Box {
-                QuietIcon("Text settings", { menu = true }) {
+                QuietIcon(tr("gate.text_settings"), { menu = true }) {
                     Text("Aa", color = T.Muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
                 DropdownMenu(
@@ -300,11 +302,11 @@ private fun ReadingScreen(vm: MainViewModel) {
             // Room for the page thumbnail, so it doesn't cover the first verse.
             if (mushafPage != null) Spacer(Modifier.height(78.dp))
             if (current.wirdId != null && verses.firstOrNull()?.id == 1) {
-                Text("TODAY’S WIRD", color = T.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+                Text(tr("gate.todays_wird_caps"), color = T.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
                 Spacer(Modifier.height(16.dp))
             }
             if (state.readIn == ReadIn.ENGLISH && verses.any { it.translation == null }) {
-                Text("English meaning isn’t available for this surah yet.", color = T.Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                Text(tr("gate.no_english"), color = T.Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
             }
             verses.forEachIndexed { index, verse ->
@@ -337,10 +339,10 @@ private fun ReadingScreen(vm: MainViewModel) {
         }
 
         val label = when {
-            sessionCount > 0 -> if (sessionCount == 1) "1 verse read" else "$sessionCount verses read"
-            current.wirdId != null -> "Today’s wird"
-            canClose -> "Reading"
-            else -> "Reading moment"
+            sessionCount > 0 -> trp("done.verses_read", sessionCount)
+            current.wirdId != null -> tr("gate.todays_wird")
+            canClose -> tr("gate.reading")
+            else -> tr("gate.moment")
         }
         BottomBar(
             label = label,
@@ -349,15 +351,15 @@ private fun ReadingScreen(vm: MainViewModel) {
             SessionProgress(state.readingSessionLength)
             when {
                 next != null -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SoftButton(if (next.surah.id != surah.id) "Next: ${next.surah.name}" else "Keep reading", Modifier.weight(1f)) {
+                    SoftButton(if (next.surah.id != surah.id) tr("gate.next_surah", next.surah.title) else tr("gate.keep_reading"), Modifier.weight(1f)) {
                         recordCurrent()
                         page = vm.nextSegment(current)
                     }
                     Box(Modifier.weight(1f)) {
-                        PrimaryButton("Done") { done() }
+                        PrimaryButton(tr("common.done")) { done() }
                     }
                 }
-                else -> PrimaryButton(if (read.isEmpty()) "Done reading" else "Done") { done() }
+                else -> PrimaryButton(if (read.isEmpty()) tr("gate.done_reading") else tr("common.done")) { done() }
             }
         }
     }
@@ -378,27 +380,27 @@ private fun HowFarSheet(verses: List<Int>, start: Int, dismiss: () -> Unit, save
         contentColor = T.Ink,
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 20.dp)) {
-            Text("How far did you read?", color = T.Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(tr("howfar.title"), color = T.Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
-            Text("We’ll count what you read and keep your place for next time.", color = T.Muted, fontSize = 15.sp, lineHeight = 21.sp)
+            Text(tr("howfar.sub"), color = T.Muted, fontSize = 15.sp, lineHeight = 21.sp)
             Spacer(Modifier.height(20.dp))
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(T.Surface)
                     .border(1.dp, T.PaperLine, RoundedCornerShape(18.dp)).padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Up to ayah", color = T.Muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                StepButton("−", "One ayah less", upTo > verses.first()) { upTo -= 1 }
+                Text(tr("howfar.up_to"), color = T.Muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                StepButton("−", tr("howfar.less"), upTo > verses.first()) { upTo -= 1 }
                 Text(
                     "$upTo", color = T.Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                    modifier = Modifier.width(56.dp).semantics { contentDescription = "Up to ayah $upTo" },
+                    modifier = Modifier.width(56.dp).semantics { contentDescription = tr("howfar.up_to_n", upTo) },
                 )
-                StepButton("+", "One ayah more", upTo < verses.last()) { upTo += 1 }
+                StepButton("+", tr("howfar.more"), upTo < verses.last()) { upTo += 1 }
             }
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SoftButton("Up to ayah $upTo", Modifier.weight(1f)) { save(upTo) }
-                Box(Modifier.weight(1f)) { PrimaryButton("All of it") { save(verses.last()) } }
+                SoftButton(tr("howfar.up_to_n", upTo), Modifier.weight(1f)) { save(upTo) }
+                Box(Modifier.weight(1f)) { PrimaryButton(tr("howfar.all")) { save(verses.last()) } }
             }
         }
     }
@@ -429,7 +431,7 @@ private fun SessionProgress(length: com.tilawa.app.data.ReadingSessionLength) {
     val remaining = (length.seconds - spent).coerceAtLeast(0)
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
-            if (remaining == 0) "Session goal reached" else "%d:%02d left in this session".format(remaining / 60, remaining % 60),
+            if (remaining == 0) tr("session.goal_reached") else tr("session.left", remaining / 60, remaining % 60),
             color = if (remaining == 0) T.Accent else T.Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
         )
         ThinProgress(spent.toFloat() / length.seconds)
@@ -472,18 +474,18 @@ internal fun VerseLines(verse: Verse, readIn: ReadIn, showArabic: Boolean, showT
 private fun TextSettings(vm: MainViewModel) {
     val state = vm.state
     Column(Modifier.width(300.dp).padding(horizontal = 20.dp, vertical = 10.dp)) {
-        MenuLabel("Read in")
+        MenuLabel(tr("aa.read_in"))
         Spacer(Modifier.height(8.dp))
         Segmented(ReadIn.entries.map { it to it.short }, state.readIn) { v -> vm.update { it.copy(readIn = v) } }
         Spacer(Modifier.height(16.dp))
-        MenuLabel("Also show")
+        MenuLabel(tr("aa.also_show"))
         val others = ReadIn.entries.filter { it != state.readIn }
         others.forEachIndexed { i, other ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(T.PaperLine))
             when (other) {
-                ReadIn.ARABIC -> MenuToggle("Arabic", "The verse in Arabic script", state.showArabic) { v -> vm.update { it.copy(showArabic = v) } }
-                ReadIn.TRANSLITERATION -> MenuToggle("Transliteration", "How it sounds, in Latin letters", state.showTransliteration) { v -> vm.update { it.copy(showTransliteration = v) } }
-                ReadIn.ENGLISH -> MenuToggle("Meaning", "The English translation", state.showMeaning) { v -> vm.update { it.copy(showMeaning = v) } }
+                ReadIn.ARABIC -> MenuToggle(tr("aa.arabic"), tr("aa.arabic_detail"), state.showArabic) { v -> vm.update { it.copy(showArabic = v) } }
+                ReadIn.TRANSLITERATION -> MenuToggle(tr("aa.translit"), tr("aa.translit_detail"), state.showTransliteration) { v -> vm.update { it.copy(showTransliteration = v) } }
+                ReadIn.ENGLISH -> MenuToggle(tr("aa.meaning"), tr("aa.meaning_detail"), state.showMeaning) { v -> vm.update { it.copy(showMeaning = v) } }
             }
         }
     }
@@ -562,17 +564,17 @@ private fun RecallScreen(vm: MainViewModel) {
     BackHandler { if (canClose) vm.dismissGate() }
 
     val caption = when {
-        marked -> "Noted. Review another ayah, or stop here."
-        revealed && stage == 3 -> "Words you recalled are shown in green."
-        revealed -> "Here’s the full verse."
-        stage == 0 -> "Read the whole verse, so it becomes familiar."
-        stage == 1 -> "Some words are hidden. Fill them in as you read."
-        stage == 2 -> "Just the first word. Recite the rest in your head."
-        else -> "Recall the whole verse, then check yourself."
+        marked -> tr("recall.noted")
+        revealed && stage == 3 -> tr("recall.green")
+        revealed -> tr("recall.full")
+        stage == 0 -> tr("recall.stage0")
+        stage == 1 -> tr("recall.stage1")
+        stage == 2 -> tr("recall.stage2")
+        else -> tr("recall.stage3")
     }
 
     Column(Modifier.fillMaxSize().background(T.Paper).statusBarsPadding().navigationBarsPadding()) {
-        GateHeader("Muraja’ah · ${surah.name}", if (canClose) vm::dismissGate else null)
+        GateHeader(tr("recall.header", surah.title), if (canClose) vm::dismissGate else null)
 
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 16.dp),
@@ -587,15 +589,14 @@ private fun RecallScreen(vm: MainViewModel) {
             if (stage == 0 && arabic && state.showTransliteration) Translit(current.transliteration, 20)
             if (stage == 0 && !arabic && state.showArabic) ArabicText(current.text, 28, T.MutedStrong)
             VerseDivider()
-            Overline(if (stage == 3 && !revealed) "Recall the verse that means" else "Meaning", color = T.Muted)
-            Text(translationText(current.translation ?: "Ayah ${current.id} of ${surah.name}"), color = T.InkSoft, fontFamily = SerifFont, fontSize = 20.sp, lineHeight = 28.sp, textAlign = TextAlign.Center)
+            Overline(if (stage == 3 && !revealed) tr("recall.means") else tr("recall.meaning"), color = T.Muted)
+            Text(translationText(current.translation ?: tr("recall.ayah_of", current.id, surah.title)), color = T.InkSoft, fontFamily = SerifFont, fontSize = 20.sp, lineHeight = 28.sp, textAlign = TextAlign.Center)
             if (revealed || stage < 3) Footnotes(current.footnotes)
         }
 
         val barLabel = when (reviewed.size) {
-            0 -> "Review"
-            1 -> "1 ayah reviewed"
-            else -> "${reviewed.size} ayahs reviewed"
+            0 -> tr("recall.review")
+            else -> trp("done.ayahs_reviewed", reviewed.size)
         }
         // "Next ayah" (when there's another) and "Done"; [recalled] marks the current verse first, null if marked already.
         @Composable
@@ -603,32 +604,32 @@ private fun RecallScreen(vm: MainViewModel) {
             val next = upcoming
             if (next != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SoftButton("Next ayah", Modifier.weight(1f)) {
+                    SoftButton(tr("recall.next"), Modifier.weight(1f)) {
                         recalled?.let { record(it) }
                         verse = next
                     }
-                    Box(Modifier.weight(1f)) { PrimaryButton("Done") { recalled?.let { record(it) }; end() } }
+                    Box(Modifier.weight(1f)) { PrimaryButton(tr("common.done")) { recalled?.let { record(it) }; end() } }
                 }
             } else {
-                PrimaryButton("Done") { recalled?.let { record(it) }; end() }
+                PrimaryButton(tr("common.done")) { recalled?.let { record(it) }; end() }
             }
         }
-        BottomBar(label = barLabel, trailingLabel = "Ayah ${current.id} of ${surah.totalVerses}") {
+        BottomBar(label = barLabel, trailingLabel = tr("gate.range_one", current.id, surah.totalVerses)) {
             SessionProgress(state.readingSessionLength)
             when {
                 marked -> NextOrDone(null)
-                stage == 3 && !revealed -> PrimaryButton("Tap to check") { revealed = true }
+                stage == 3 && !revealed -> PrimaryButton(tr("recall.tap_check")) { revealed = true }
                 stage == 3 -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     // Say how it went; then offer the next ayah, or finish when there's none.
-                    SoftButton("Review again soon", Modifier.weight(1f)) { record(false); if (upcoming == null) end() }
-                    Box(Modifier.weight(1f)) { PrimaryButton("I knew it") { record(true); if (upcoming == null) end() } }
+                    SoftButton(tr("recall.again_soon"), Modifier.weight(1f)) { record(false); if (upcoming == null) end() }
+                    Box(Modifier.weight(1f)) { PrimaryButton(tr("recall.knew")) { record(true); if (upcoming == null) end() } }
                 }
                 else -> {
                     NextOrDone(!revealed)
-                    if (stage > 0 && !revealed) PlainButton("Show the full verse") { revealed = true }
+                    if (stage > 0 && !revealed) PlainButton(tr("recall.show_full")) { revealed = true }
                 }
             }
-            if (Features.APP_PAUSING) Text("Your app opens either way", color = T.Muted, fontSize = 12.sp)
+            if (Features.APP_PAUSING) Text(tr("recall.opens_anyway"), color = T.Muted, fontSize = 12.sp)
         }
     }
 }
@@ -639,8 +640,8 @@ private fun RecallScreen(vm: MainViewModel) {
 private fun FadingVerse(words: List<String>, stage: Int, revealed: Boolean, arabic: Boolean) {
     val label = when {
         revealed || stage == 0 -> words.joinToString(" ")
-        stage == 2 && words.isNotEmpty() -> "${words.first()}, then recall the rest"
-        else -> "Recall this verse"
+        stage == 2 && words.isNotEmpty() -> tr("recall.first_then", words.first())
+        else -> tr("recall.this_verse")
     }
     CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         FlowRow(
@@ -689,12 +690,12 @@ private fun DoneScreen(vm: MainViewModel, info: DoneInfo) {
     val appName = target?.let { vm.appLabel(it) }
     val ms = vm.state.lockDelay.millis
     val unlock = when {
-        target == null -> "Well done. Your next reminder picks up from here."
-        ms == null -> "$appName is open."
+        target == null -> tr("done.well_done")
+        ms == null -> tr("done.app_open", appName)
         else -> {
             val minutes = ms / 60_000
-            val span = if (minutes >= 60) (if (minutes == 60L) "hour" else "${minutes / 60} hours") else "$minutes minutes"
-            "$appName is open for the next $span."
+            val span = if (minutes >= 60) trp("span.hours", (minutes / 60).toInt()) else trp("span.minutes", minutes.toInt())
+            tr("done.app_open_for", appName, span)
         }
     }
     BackHandler { vm.closeDone() }
@@ -715,7 +716,7 @@ private fun DoneScreen(vm: MainViewModel, info: DoneInfo) {
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 val days = vm.state.streakDays
-                StreakPill(if (days == 1) "1-day streak" else "$days-day streak")
+                StreakPill(trp("streak.days", days))
                 InfoPill(info.chip)
             }
         }
@@ -730,7 +731,7 @@ private fun DoneScreen(vm: MainViewModel, info: DoneInfo) {
         }
         Spacer(Modifier.height(24.dp))
         Box(Modifier.padding(horizontal = 24.dp)) {
-            PrimaryButton(if (appName != null) "Continue to $appName" else "Done") { vm.closeDone() }
+            PrimaryButton(if (appName != null) tr("done.continue_to", appName) else tr("common.done")) { vm.closeDone() }
         }
         Spacer(Modifier.height(24.dp))
     }

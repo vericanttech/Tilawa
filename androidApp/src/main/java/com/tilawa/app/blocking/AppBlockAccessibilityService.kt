@@ -1,5 +1,7 @@
 package com.tilawa.app.blocking
 
+import com.tilawa.app.i18n.trp
+import com.tilawa.app.i18n.tr
 import android.accessibilityservice.AccessibilityService
 import android.app.Notification
 import android.app.NotificationChannel
@@ -51,7 +53,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
 
         val appLabel = runCatching {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
-        }.getOrDefault("your app")
+        }.getOrDefault(tr("app.your_app"))
         val gateIntent = Intent(this, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_GATE_PACKAGE, packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -71,10 +73,10 @@ class AppBlockAccessibilityService : AccessibilityService() {
         val prefs = getSharedPreferences(StateStore.PREFS, Context.MODE_PRIVATE)
         val isReview = prefs.getString(StateStore.KEY_PAUSE_GOAL, null) == "REVIEW"
         val detail = prefs.getString(StateStore.KEY_PAUSE_DETAIL, null)
-            ?: "Read a few verses of the Quran to open it."
-        val title = "$appLabel is paused"
-        val message = "$detail Tap to begin; $appLabel opens when you finish."
-        val actionLabel = if (isReview) "Review now" else "Read now"
+            ?: tr("guard.default_detail")
+        val title = tr("guard.paused", appLabel)
+        val message = tr("guard.message", detail, appLabel)
+        val actionLabel = tr(if (isReview) "action.review_now" else "action.read_now")
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(com.tilawa.app.R.drawable.ic_notification)
             .setContentTitle(title)
@@ -107,10 +109,10 @@ class AppBlockAccessibilityService : AccessibilityService() {
             manager.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_ID,
-                    "Reading gate",
+                    tr("guard.channel"),
                     NotificationManager.IMPORTANCE_HIGH,
                 ).apply {
-                    description = "Shown when a guarded app requires Quran reading"
+                    description = tr("guard.channel_desc")
                 },
             )
         }

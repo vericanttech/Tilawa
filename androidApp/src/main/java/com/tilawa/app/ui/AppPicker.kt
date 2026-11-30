@@ -1,5 +1,7 @@
 package com.tilawa.app.ui
 
+import com.tilawa.app.i18n.trp
+import com.tilawa.app.i18n.tr
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.foundation.Image
@@ -61,16 +63,16 @@ fun AppPickerSheet(vm: MainViewModel, dismiss: () -> Unit) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Apps to pause", color = T.Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("${vm.guardedPackages.size} selected", color = T.Muted, fontSize = 13.sp)
+                    Text(tr("apps.title"), color = T.Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("apps.selected", vm.guardedPackages.size), color = T.Muted, fontSize = 13.sp)
                 }
-                PlainButton("Done", onClick = dismiss)
+                PlainButton(tr("common.done"), onClick = dismiss)
             }
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 leadingIcon = { Icon(Icons.Default.Search, null) },
-                placeholder = { Text("Search apps") },
+                placeholder = { Text(tr("apps.search")) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(

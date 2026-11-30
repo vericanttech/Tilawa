@@ -1,5 +1,7 @@
 package com.tilawa.app.data
 
+import com.tilawa.app.i18n.trp
+import com.tilawa.app.i18n.tr
 import java.time.LocalDate
 
 /** Reading, muraja'ah and streak rules. Same behaviour as the iOS StatsService. */
@@ -129,26 +131,17 @@ object Stats {
         )
     }
 
-    fun ordinal(n: Int): String {
-        val suffix = when {
-            n % 100 in 11..13 -> "th"
-            n % 10 == 1 -> "st"
-            n % 10 == 2 -> "nd"
-            n % 10 == 3 -> "rd"
-            else -> "th"
-        }
-        return "$n$suffix"
-    }
+    fun ordinal(n: Int): String = com.tilawa.app.i18n.L10n.ordinal(n)
 
     fun relativeDue(dueAt: Long, now: Long = System.currentTimeMillis()): String {
         val minutes = ((dueAt - now) / MINUTE).toInt()
-        if (minutes < 60) return "in ${minutes.coerceAtLeast(1)} min"
+        if (minutes < 60) return tr("due.in_minutes", minutes.coerceAtLeast(1))
         val zone = java.time.ZoneId.systemDefault()
         val dueDay = java.time.Instant.ofEpochMilli(dueAt).atZone(zone).toLocalDate().toEpochDay()
         return when (val days = dueDay - today()) {
-            0L -> "later today"
-            1L -> "tomorrow"
-            else -> "in $days days"
+            0L -> tr("due.later_today")
+            1L -> tr("due.tomorrow")
+            else -> trp("due.in_days", days.toInt())
         }
     }
 }

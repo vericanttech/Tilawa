@@ -27,7 +27,7 @@ class StateStore(context: Context) {
             readIn = prefs.enum("readIn", if (prefs.getBoolean("meaningFirst", false)) ReadIn.ENGLISH else ReadIn.ARABIC),
             showArabic = prefs.getBoolean("showArabic", true),
             showMeaning = prefs.getBoolean("showMeaning", true),
-            language = prefs.enum("language", Language.ENGLISH),
+            language = prefs.enum("language", Language.ENGLISH).also { com.tilawa.app.i18n.L10n.language = it },
             readingSessionLength = ReadingSessionLength.of(prefs.getInt("readingSessionLength", 2)),
             showTransliteration = prefs.getBoolean("showTransliteration", true),
             lockDelay = prefs.enum("lockDelay", LockDelay.FIFTEEN_MINUTES),
@@ -67,6 +67,7 @@ class StateStore(context: Context) {
             .putBoolean("showArabic", state.showArabic)
             .putBoolean("showMeaning", state.showMeaning)
             .putString("language", state.language.name)
+            .also { com.tilawa.app.i18n.L10n.language = state.language }
             .putInt("readingSessionLength", state.readingSessionLength.minutes)
             .putBoolean("showTransliteration", state.showTransliteration)
             .putString("lockDelay", state.lockDelay.name)

@@ -1,5 +1,7 @@
 package com.tilawa.app.ui
 
+import com.tilawa.app.i18n.trp
+import com.tilawa.app.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -258,7 +260,7 @@ fun Footnotes(text: String?) {
     var open by androidx.compose.runtime.saveable.rememberSaveable(text) { androidx.compose.runtime.mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            if (open) "Hide translator’s notes" else "Translator’s notes (${notes.size})",
+            if (open) tr("notes.hide") else tr("notes.show", notes.size),
             color = T.Accent,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,

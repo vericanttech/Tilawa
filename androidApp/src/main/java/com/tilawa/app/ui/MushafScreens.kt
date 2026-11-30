@@ -1,5 +1,7 @@
 package com.tilawa.app.ui
 
+import com.tilawa.app.i18n.trp
+import com.tilawa.app.i18n.tr
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,7 +71,7 @@ fun MushafThumbnail(page: Int, lines: List<Mushaf.Line>, session: Set<Mushaf.Ref
             .padding(3.dp)
             .border(0.75.dp, T.Accent.copy(alpha = 0.3f), RoundedCornerShape(5.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "Mushaf page $page. Shows the whole page." }
+            .semantics { contentDescription = tr("mushaf.thumb_desc", page) }
             .padding(5.dp),
         verticalArrangement = Arrangement.spacedBy(2.5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -88,7 +90,7 @@ fun MushafThumbnail(page: Int, lines: List<Mushaf.Line>, session: Set<Mushaf.Ref
             }
         }
         Column(Modifier.padding(top = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("PAGE", color = T.Muted, fontSize = 7.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp, lineHeight = 8.sp)
+            Text(tr("mushaf.page_caps"), color = T.Muted, fontSize = 7.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp, lineHeight = 8.sp)
             Text("$page", color = T.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, lineHeight = 12.sp)
         }
     }
@@ -105,7 +107,7 @@ fun MushafHint(dismiss: () -> Unit) {
             drawPath(Path().apply { moveTo(size.width / 2, 0f); lineTo(size.width, size.height); lineTo(0f, size.height); close() }, T.Accent)
         }
         Text(
-            "Your place on the Mushaf page. Tap to see the whole page.",
+            tr("mushaf.hint"),
             color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
             modifier = Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
                 .background(T.Accent).padding(horizontal = 12.dp, vertical = 10.dp),
@@ -147,7 +149,7 @@ fun MushafPageSheet(
         contentColor = T.Ink,
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp)) {
-            Text("Page $shown · Juz ${Mushaf.juz(shown)}", color = T.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("mushaf.page_juz", shown, Mushaf.juz(shown)), color = T.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(12.dp))
             Column(
                 Modifier.verticalScroll(remember(shown) { ScrollState(0) }).padding(bottom = 24.dp),
@@ -196,17 +198,17 @@ fun MushafPageSheet(
                 // The session goes on to another page: turn to it.
                 if (sessionPages.first != sessionPages.last) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (shown > sessionPages.first) SoftButton("Previous page", Modifier.weight(1f).height(46.dp)) { shown -= 1 }
+                        if (shown > sessionPages.first) SoftButton(tr("mushaf.prev"), Modifier.weight(1f).height(46.dp)) { shown -= 1 }
                         if (shown < sessionPages.last) {
                             Button(
                                 onClick = { shown += 1 }, shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = T.Accent, contentColor = Color.White),
                                 modifier = Modifier.weight(1f).height(46.dp),
-                            ) { Text("Next page · ${shown + 1}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+                            ) { Text(tr("mushaf.next", shown + 1), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
                         }
                     }
                 }
-                Text("The verses you’re reading are marked. The rest of the page opens as you read on.", color = T.Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                Text(tr("mushaf.sheet_note"), color = T.Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
             }
         }
     }

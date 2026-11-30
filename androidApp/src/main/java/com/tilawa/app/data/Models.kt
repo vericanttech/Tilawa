@@ -1,5 +1,8 @@
 package com.tilawa.app.data
 
+import com.tilawa.app.i18n.trp
+import com.tilawa.app.i18n.tr
+
 data class Verse(
     val id: Int,
     val text: String,
@@ -29,6 +32,12 @@ data class Surah(
     val verses: List<Verse>,
     val chunks: List<Chunk>,
 ) {
+    /** The name to show: Arabic in the Arabic app, else the transliterated name ("An-Nisa"). */
+    val title: String get() = if (com.tilawa.app.i18n.L10n.isRtl) nameArabic else name
+
+    /** "Meccan" / "Medinan". */
+    val typeLabel: String get() = tr(if (type.startsWith("Medin", ignoreCase = true)) "surah.medinan" else "surah.meccan")
+
     /**
      * One session's page: consecutive chunks from [start], adding chunks until they fill about [seconds]
      * of reading (reading with meaning takes longer). Always at least one chunk; stops at the surah's end.
@@ -72,7 +81,7 @@ enum class ReadingSessionLength(val minutes: Int) {
     TWO(2), FIVE(5), TEN(10);
 
     val seconds: Int get() = minutes * 60
-    val label: String get() = "$minutes min"
+    val label: String get() = tr("session.minutes", minutes)
 
     companion object {
         fun of(minutes: Int): ReadingSessionLength = entries.firstOrNull { it.minutes == minutes } ?: TWO
@@ -87,43 +96,31 @@ enum class LockDelay(val millis: Long?) {
 }
 
 /** Why the person uses Tilawa. Shapes every pause. */
-enum class ReadingGoal(
-    val title: String,
-    val summary: String,
-    val nowLabel: String,
-    val actionTitle: String,
-) {
+enum class ReadingGoal(private val key: String) {
     /** Read one surah again and again until it feels familiar. */
-    FAMILIAR(
-        "Get familiar",
-        "Read one surah again and again, until it feels like yours.",
-        "Getting familiar",
-        "Read now",
-    ),
+    FAMILIAR("familiar"),
     /** Muraja'ah: keep a memorized surah fresh with fading-verse recall. */
-    REVIEW(
-        "Muraja’ah",
-        "You’ve memorized it. Keep it fresh with verses that fade so you recall them.",
-        "Muraja’ah",
-        "Review now",
-    ),
+    REVIEW("review"),
     /** English first, Arabic underneath. */
-    MEANING(
-        "Read with meaning",
-        "English first, with the Arabic underneath. No Arabic reading needed.",
-        "Reading with meaning",
-        "Read now",
-    ),
+    MEANING("meaning");
+
+    val title: String get() = tr("goal.$key.title")
+    val summary: String get() = tr("goal.$key.summary")
+    val nowLabel: String get() = tr("goal.$key.now")
+    val actionTitle: String get() = tr(if (this == REVIEW) "action.review_now" else "action.read_now")
 }
 
 /** Which text a person reads: it's shown large, the others smaller underneath. */
-enum class ReadIn(val label: String, val short: String) {
+enum class ReadIn(private val key: String) {
     /** Reads the Arabic script. */
-    ARABIC("Arabic", "Arabic"),
+    ARABIC("arabic"),
     /** Can't read the script, sounds it out in Latin letters. */
-    TRANSLITERATION("Transliteration", "Latin"),
+    TRANSLITERATION("translit"),
     /** Reads for the meaning. */
-    ENGLISH("English", "English"),
+    ENGLISH("english");
+
+    val label: String get() = tr("readin.$key")
+    val short: String get() = tr("readin.$key.short")
 }
 
 /** Muraja'ah progress for one verse. Stage 0 = full text, 1 = some words faded, 2 = first word only, 3 = from memory. */
@@ -163,13 +160,13 @@ data class WirdItem(
     }
 
     /** "Every Friday · 9:00 AM". */
-    val fullLabel: String get() = remindAt?.let { "$scheduleLabel · ${timeLabel(it)}" } ?: scheduleLabel
+    val fullLabel: String get() = remindAt?.let { tr("schedule.with_time", scheduleLabel, timeLabel(it)) } ?: scheduleLabel
 
     companion object {
         /** "9:00 AM". */
         fun timeLabel(minutes: Int): String =
             java.time.LocalTime.of(minutes / 60, minutes % 60)
-                .format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
+                .format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).withLocale(com.tilawa.app.i18n.L10n.locale))
     }
 
     fun isDue(day: Long): Boolean =
@@ -178,15 +175,15 @@ data class WirdItem(
 
     /** "Every Friday", "Every day", "Mon and Thu", "Every 2 days". */
     val scheduleLabel: String get() {
-        if (everyDays > 0) return if (everyDays == 1) "Every day" else "Every $everyDays days"
-        if (weekdays.size == 7) return "Every day"
-        val names = weekdays.sorted().map {
-            java.time.DayOfWeek.of(it).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
-        }
-        return when (names.size) {
-            0 -> "No days chosen"
-            1 -> "Every ${names.first()}"
-            else -> names.map { it.take(3) }.let { it.dropLast(1).joinToString(", ") + " and " + it.last() }
+        if (everyDays > 0) return trp("schedule.every_n_days", everyDays)
+        if (weekdays.size == 7) return tr("schedule.every_day")
+        val locale = com.tilawa.app.i18n.L10n.locale
+        val days = weekdays.sorted().map { java.time.DayOfWeek.of(it) }
+        return when (days.size) {
+            0 -> tr("schedule.no_days")
+            1 -> tr("schedule.every_weekday", days.first().getDisplayName(java.time.format.TextStyle.FULL, locale))
+            else -> days.map { it.getDisplayName(java.time.format.TextStyle.SHORT, locale) }
+                .let { it.dropLast(1).joinToString(", ") + tr("schedule.and") + it.last() }
         }
     }
 }
