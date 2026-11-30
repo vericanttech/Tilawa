@@ -9,6 +9,7 @@ struct ProgressTabView: View {
     private let quran = QuranService.shared
     /// The picture of the Mushaf card and page map, while the share sheet is open.
     @State private var sharing: SharedImage?
+    @State private var showingKhatmSheet = false
 
     /// Pages finished today: the app's warm streak colour, a little lighter so it reads as a square.
     private static let todayPage = Color(red: 201 / 255, green: 138 / 255, blue: 62 / 255)
@@ -38,6 +39,7 @@ struct ProgressTabView: View {
 
                 mushafCard(states: states)
                 pageByPageCard(states: states, finishedJuz: finishedJuz)
+                KhatmPlanCard(appState: appState) { showingKhatmSheet = true }
                 HStack(spacing: 12) {
                     ForEach(stats, id: \.label) { stat in
                         statCard(stat)
@@ -53,6 +55,7 @@ struct ProgressTabView: View {
             ActivityView(items: [shared.image])
                 .ignoresSafeArea()
         }
+        .sheet(isPresented: $showingKhatmSheet) { KhatmSheet(appState: appState) }
     }
 
     /// The Mushaf card and the page map as a picture: on the app's background with a margin, and "Tilawa"
@@ -349,4 +352,290 @@ private struct ActivityView: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+// MARK: - Khatm (الختمة)
+
+/// "12 Jan 2027", in the app language.
+func khatmDate(_ date: Date) -> String {
+    date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(L10n.locale))
+}
+
+/// Today: the pages to read today to finish the khatm on time, and a way in.
+struct KhatmCard: View {
+    @ObservedObject var appState: AppStateStore
+    @ObservedObject var shield: ShieldService
+    let plan: KhatmPlan
+    let now: Date
+    let onEdit: () -> Void
+
+    var body: some View {
+        let today = Khatm.today(plan, now: now)
+        let page = Khatm.currentPage(plan)
+        let done = Khatm.pagesDone(plan), total = Khatm.totalPages(plan)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Overline(text: tr("khatm.by", khatmDate(plan.endDay)))
+                Spacer()
+                Button(tr("common.edit"), action: onEdit)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(DesignTokens.accent)
+                    .buttonStyle(.plain)
+            }
+            .padding(.bottom, 8)
+            if Khatm.isComplete(plan) {
+                Text(tr("khatm.complete"))
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundColor(DesignTokens.ink)
+                Text(tr("khatm.complete_sub"))
+                    .font(.system(size: 14))
+                    .foregroundColor(DesignTokens.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
+                Button(tr("khatm.start_another"), action: onEdit)
+                    .buttonStyle(SoftButtonStyle(height: 48))
+                    .padding(.top, 16)
+            } else {
+                if today.overdue {
+                    Text(tr("khatm.ended", khatmDate(plan.endDay)))
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundColor(DesignTokens.ink)
+                    Text(trp("khatm.pages_to_go", Khatm.pagesLeft(plan)) + " " + tr("khatm.new_date_hint"))
+                        .font(.system(size: 14))
+                        .foregroundColor(DesignTokens.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 4)
+                } else if today.left > 0 {
+                    Text(trp("khatm.pages_today", today.left))
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundColor(DesignTokens.ink)
+                    Text(tr("mushaf.page_juz", page, Mushaf.juz(page: page)))
+                        .font(.system(size: 14))
+                        .foregroundColor(DesignTokens.muted)
+                        .padding(.top, 2)
+                } else {
+                    HStack(spacing: 10) {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(.white)
+                            .frame(width: 28, height: 28)
+                            .background(Circle().fill(DesignTokens.accent))
+                        Text(tr("khatm.done_today"))
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundColor(DesignTokens.ink)
+                    }
+                    Text(tr("khatm.done_today_sub"))
+                        .font(.system(size: 14))
+                        .foregroundColor(DesignTokens.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 6)
+                }
+                LineProgress(value: Double(done) / Double(max(total, 1)))
+                    .padding(.top, 14)
+                Text(tr("khatm.progress", done, total) + (today.daysLeft > 0 ? " · " + trp("khatm.days_left", today.daysLeft) : ""))
+                    .font(.system(size: 13))
+                    .foregroundColor(DesignTokens.muted)
+                    .padding(.top, 8)
+                Group {
+                    if today.overdue {
+                        Button(tr("khatm.new_date"), action: onEdit)
+                            .buttonStyle(PrimaryButtonStyle(height: 48))
+                    } else if today.left > 0 {
+                        Button(today.read > 0 ? tr("wird.continue") : tr("khatm.read"), action: read)
+                            .buttonStyle(PrimaryButtonStyle(height: 48, enabled: canOpen))
+                            .disabled(!canOpen)
+                    } else {
+                        Button(tr("khatm.read_more"), action: read)
+                            .buttonStyle(SoftButtonStyle(height: 48))
+                            .disabled(!canOpen)
+                    }
+                }
+                .padding(.top, 16)
+            }
+        }
+        .card()
+    }
+
+    private var canOpen: Bool { !Features.appPausing || shield.canStartNewGate || !shield.hasAppsToShield }
+
+    private func read() {
+        appState.gateWird = .khatm
+        shield.userRequestedReadingGate = true
+        shield.skipGateAfterAddingApps = false
+    }
+}
+
+/// Progress: the plan in a line, or an invitation to set one.
+struct KhatmPlanCard: View {
+    @ObservedObject var appState: AppStateStore
+    let onOpen: () -> Void
+
+    var body: some View {
+        Button(action: onOpen) {
+            VStack(alignment: .leading, spacing: 0) {
+                Overline(text: tr("khatm.title"))
+                    .padding(.bottom, 6)
+                if let plan = appState.state.khatm {
+                    let today = Khatm.today(plan)
+                    let complete = Khatm.isComplete(plan)
+                    let done = Khatm.pagesDone(plan), total = Khatm.totalPages(plan)
+                    Text(complete ? tr("khatm.complete")
+                         : today.overdue ? tr("khatm.ended", khatmDate(plan.endDay))
+                         : tr("khatm.by_date", khatmDate(plan.endDay)))
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(DesignTokens.ink)
+                    Text(tr("khatm.progress", done, total)
+                         + (today.daysLeft > 0 && !complete ? " · " + trp("khatm.per_day", Khatm.perDay(pages: Khatm.pagesLeft(plan), days: today.daysLeft)) : ""))
+                        .font(.system(size: 14))
+                        .foregroundColor(DesignTokens.muted)
+                        .padding(.top, 2)
+                    LineProgress(value: Double(done) / Double(max(total, 1)))
+                        .padding(.top, 12)
+                } else {
+                    Text(tr("khatm.plan"))
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(DesignTokens.ink)
+                    Text(tr("khatm.plan_sub"))
+                        .font(.system(size: 14))
+                        .foregroundColor(DesignTokens.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
+                        .padding(.top, 4)
+                    Text(tr("khatm.plan_button"))
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(DesignTokens.accent)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 48)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: DesignTokens.radiusLg, style: .continuous)
+                                .stroke(DesignTokens.accent, lineWidth: 1.5)
+                        )
+                        .padding(.top, 14)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Setting up (or changing) a khatm: when to finish, and where to start.
+struct KhatmSheet: View {
+    @ObservedObject var appState: AppStateStore
+    @Environment(\.dismiss) private var dismiss
+
+    private let existing: KhatmPlan?
+    private let ramadan = Khatm.daysUntilRamadan()
+    @State private var days: Int
+    @State private var juz = 1
+    @State private var confirmStop = false
+
+    init(appState: AppStateStore) {
+        self.appState = appState
+        let plan = appState.state.khatm.flatMap { Khatm.isComplete($0) ? nil : $0 }
+        existing = plan
+        let choices = [30, 60, 90] + [Khatm.daysUntilRamadan()].compactMap { $0 }
+        let current = plan.map { Khatm.daysLeft($0) }
+        _days = State(initialValue: current.flatMap { choices.contains($0) ? $0 : nil } ?? 30)
+    }
+
+    var body: some View {
+        let startPage = Mushaf.pages(ofJuz: juz).lowerBound
+        let pages = existing.map { Khatm.pagesLeft($0) } ?? (Mushaf.pageCount - startPage + 1)
+        let end = Calendar.current.date(byAdding: .day, value: days - 1, to: Calendar.current.startOfDay(for: Date())) ?? Date()
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(existing == nil ? tr("khatm.plan") : tr("khatm.change"))
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundColor(DesignTokens.ink)
+                    Text(tr("khatm.plan_sub"))
+                        .font(.system(size: 14))
+                        .foregroundColor(DesignTokens.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text(tr("khatm.finish_in"))
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(DesignTokens.ink)
+                TilawaSegmented(options: [30, 60, 90].map { ($0, trp("khatm.days", $0)) }, selection: $days)
+                // Ramadan is the season for a khatm: finishing the day before it begins.
+                if let ramadan {
+                    let on = days == ramadan
+                    Button { days = ramadan } label: {
+                        HStack {
+                            Text(tr("khatm.ramadan"))
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundColor(on ? DesignTokens.onAccentTint : DesignTokens.ink)
+                            Spacer()
+                            Text(trp("khatm.days", ramadan))
+                                .font(.system(size: 14))
+                                .foregroundColor(on ? DesignTokens.onAccentTint : DesignTokens.muted)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(on ? DesignTokens.accentTint : DesignTokens.surfaceMuted))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+                if existing == nil {
+                    Text(tr("khatm.start_at"))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(DesignTokens.ink)
+                    HStack {
+                        Text(tr("khatm.page", startPage))
+                            .font(.system(size: 15))
+                            .foregroundColor(DesignTokens.muted)
+                        Spacer()
+                        juzStep("minus", tr("khatm.earlier_juz")) { juz = max(1, juz - 1) }
+                        Text(tr("khatm.juz", juz))
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(DesignTokens.ink)
+                            .frame(width: 80)
+                        juzStep("plus", tr("khatm.later_juz")) { juz = min(30, juz + 1) }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(DesignTokens.surfaceMuted))
+                }
+                Text(tr("khatm.summary", trp("khatm.per_day", Khatm.perDay(pages: pages, days: days)), khatmDate(end)))
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(DesignTokens.accent)
+                Button(existing == nil ? tr("khatm.start") : tr("common.save")) {
+                    if existing == nil { appState.startKhatm(page: startPage, days: days) } else { appState.rescheduleKhatm(days: days) }
+                    dismiss()
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                if appState.state.khatm != nil {
+                    Button {
+                        if confirmStop { appState.stopKhatm(); dismiss() } else { confirmStop = true }
+                    } label: {
+                        Text(confirmStop ? tr("khatm.stop_confirm") : tr("khatm.stop"))
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(confirmStop ? DesignTokens.streak : DesignTokens.muted)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(20)
+        }
+        .background(DesignTokens.surface.ignoresSafeArea())
+    }
+
+    private func juzStep(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(DesignTokens.accent)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(DesignTokens.surface))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
 }

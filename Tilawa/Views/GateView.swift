@@ -94,6 +94,8 @@ struct ReadingView: View {
     @State private var endY: CGFloat = .infinity
     @State private var viewportHeight: CGFloat = 0
     @State private var askingHowFar = false
+    /// What to do once they say how far: keep reading (true) or finish (false).
+    @State private var keepReadingAfterHowFar = false
 
     private var verses: [Verse] { page?.verses ?? [] }
 
@@ -122,7 +124,7 @@ struct ReadingView: View {
                         Color.clear.frame(height: 0).id("top")
                         // Room for the page thumbnail, so it doesn't cover the first verse.
                         Color.clear.frame(height: mushafPage == nil ? 0 : 78)
-                        if page?.wirdId != nil && verses.first?.id == 1 {
+                        if let id = page?.wirdId, id != Khatm.segmentId, verses.first?.id == 1 {
                             Text(tr("gate.todays_wird_caps"))
                                 .font(.system(size: 11, weight: .semibold))
                                 .tracking(1.5)
@@ -217,8 +219,7 @@ struct ReadingView: View {
             if let page, let first = page.verses.first?.id, let last = page.verses.last?.id {
                 HowFarSheet(first: first, last: last, start: min(max(topVerse ?? first, first), last)) { upTo in
                     askingHowFar = false
-                    recordCurrent(upTo: upTo)
-                    end()
+                    finishOrContinue(keepReading: keepReadingAfterHowFar, upTo: upTo)
                 }
                 .presentationDetents([.height(330)])
                 .presentationDragIndicator(.visible)
@@ -230,17 +231,35 @@ struct ReadingView: View {
         if viewportHeight > 0, endY <= viewportHeight + 24 { reachedEndOf = page?.key }
     }
 
-    private func done() {
+    /// Done or Keep reading before the end of the page has been on screen: ask how far they read first.
+    private func leave(keepReading: Bool) {
         if reachedEndOf != page?.key, verses.count > 1 {
+            keepReadingAfterHowFar = keepReading
             askingHowFar = true
         } else {
-            recordCurrent()
+            finishOrContinue(keepReading: keepReading)
+        }
+    }
+
+    private func done() { leave(keepReading: false) }
+
+    private func finishOrContinue(keepReading: Bool, upTo: Int? = nil) {
+        guard let current = page else { return }
+        recordCurrent(upTo: upTo)
+        guard keepReading else { end(); return }
+        // After a partial page, the next one starts right after the last verse they read.
+        let partial = upTo.map { $0 < (current.verses.last?.id ?? 0) } ?? false
+        let readPart = upTo.map { n in ReadingSegment(surah: current.surah, wirdId: current.wirdId, verses: current.verses.filter { $0.id <= n }) } ?? current
+        if let following = appState.nextSegment(after: readPart, partial: partial) {
+            page = following
+        } else {
             end()
         }
     }
 
     private var barLabel: String {
         if sessionCount > 0 { return trp("done.verses_read", sessionCount) }
+        if page?.wirdId == Khatm.segmentId { return tr("khatm.title") }
         return page?.wirdId != nil ? tr("gate.todays_wird") : tr("gate.moment")
     }
 
@@ -249,12 +268,7 @@ struct ReadingView: View {
         if let next = appState.nextSegment(after: page) {
             HStack(spacing: 10) {
                 Button(next.surah.id != page.surah.id ? tr("gate.next_surah", next.surah.title) : tr("gate.keep_reading")) {
-                    recordCurrent()
-                    if let following = appState.nextSegment(after: page) {
-                        self.page = following
-                    } else {
-                        end()
-                    }
+                    leave(keepReading: true)
                 }
                 .buttonStyle(SoftButtonStyle())
                 Button(tr("common.done")) { done() }

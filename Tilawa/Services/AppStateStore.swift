@@ -86,6 +86,8 @@ final class AppStateStore: ObservableObject {
         case none
         /// A wird card's Read button.
         case item(Int)
+        /// The khatm card's Read button.
+        case khatm
     }
 
     /// Set just before a pause opens; back to `.auto` once it closes.
@@ -96,6 +98,7 @@ final class AppStateStore: ObservableObject {
         switch gateWird {
         case .none: return nil
         case .item(let id): return id
+        case .khatm: return Khatm.segmentId
         case .auto: return Wird.current(state)?.id
         }
     }
@@ -140,14 +143,20 @@ final class AppStateStore: ObservableObject {
 
     /// The first page of a pause.
     func firstSegment(wirdId: Int?) -> ReadingSegment? {
+        if wirdId == Khatm.segmentId { return khatmSegment() }
         if let wirdId, let page = wirdSegment(wirdId, after: nil) { return page }
         return mainSegment(chunkIndex: state.currentChunkIndex)
     }
 
     /// What "Keep reading" shows after `after`: the rest of that wird surah, then the next wird due today,
     /// then the main surah (not in Muraja'ah, which reviews one verse at a time).
-    func nextSegment(after: ReadingSegment) -> ReadingSegment? {
+    /// `partial`: they stopped partway through `after`, so the main surah carries on from the next verse.
+    func nextSegment(after: ReadingSegment, partial: Bool = false) -> ReadingSegment? {
         let lastId = after.verses.last?.id ?? 0
+        // A khatm carries on through the Mushaf, page after page.
+        if after.wirdId == Khatm.segmentId {
+            return khatmSegment(after: Mushaf.index(surah: after.surah.id, ayah: max(lastId, 1)))
+        }
         if let wirdId = after.wirdId {
             if let page = wirdSegment(wirdId, after: lastId) { return page }
             for item in Wird.available(state) where item.id != wirdId {
@@ -157,6 +166,11 @@ final class AppStateStore: ObservableObject {
         if state.goal == .review { return nil }
         guard let main = quran.surah(id: state.selectedSurahId), !main.chunks.isEmpty else { return nil }
         if after.wirdId != nil { return mainSegment(chunkIndex: state.currentChunkIndex) }
+        if partial, after.surah.id == main.id, let page = mainSegment(chunkIndex: state.currentChunkIndex) {
+            // The place stays on the chunk they were in; skip the verses of it they did read.
+            let rest = page.verses.filter { $0.id > lastId }
+            if !rest.isEmpty { return ReadingSegment(surah: page.surah, wirdId: nil, verses: rest) }
+        }
         let index = main.chunks.firstIndex { $0.ayahIds.contains(lastId) }
         return mainSegment(chunkIndex: index.map { ($0 + 1) % main.chunks.count } ?? state.currentChunkIndex)
     }
@@ -166,6 +180,17 @@ final class AppStateStore: ObservableObject {
         var marked = state
         Mushaf.markRead(surah: segment.surah.id, ayahs: segment.verses.map(\.id), in: &marked)
         state = marked
+        if segment.wirdId == Khatm.segmentId {
+            guard let plan = state.khatm else { return nil }
+            let moved = Khatm.record(plan, surah: segment.surah.id, ayahs: segment.verses.map(\.id))
+            let finished = !Khatm.isComplete(plan) && Khatm.isComplete(moved)
+            var updated = state
+            StatsService.shared.recordVerses(ayahCount: segment.verses.count, state: &updated)
+            updated.khatm = moved
+            if finished { updated.khatmsCompleted += 1 }
+            state = updated
+            return finished ? tr("khatm.the_quran") : nil
+        }
         if let wirdId = segment.wirdId {
             guard let item = state.wird.first(where: { $0.id == wirdId }) else { return nil }
             var updated = state
@@ -193,6 +218,9 @@ final class AppStateStore: ObservableObject {
         let chip: String
         if let name = finished.last {
             chip = tr("done.finished", name)
+        } else if last.wirdId == Khatm.segmentId {
+            let page = Mushaf.page(surah: last.surah.id, ayah: lastVerse.id)
+            chip = tr("mushaf.page_juz", page, Mushaf.juz(page: page))
         } else if let wirdId = last.wirdId {
             let upTo = state.wird.first { $0.id == wirdId }.map { Wird.upTo(state, $0) } ?? lastVerse.id
             chip = tr("done.progress", last.surah.title, upTo, last.surah.totalVerses)
@@ -219,6 +247,39 @@ final class AppStateStore: ObservableObject {
         let verses = main.verses(inChunks: range)
         return verses.isEmpty ? nil : ReadingSegment(surah: main, wirdId: nil, verses: verses)
     }
+
+    /// The next pages of the khatm: from where the plan is (or after place `after`), whole Mushaf pages until
+    /// the session length is filled, within one surah (the next surah is the next page of reading).
+    private func khatmSegment(after: Int? = nil) -> ReadingSegment? {
+        guard let plan = state.khatm, !Khatm.isComplete(plan) else { return nil }
+        let start = max(plan.next, (after ?? -1) + 1)
+        guard start < Mushaf.ayahCount else { return nil }
+        let from = Mushaf.ref(start)
+        guard let surah = quran.surah(id: from.surah) else { return nil }
+        let scale = state.goal == .meaning ? 1.6 : 1.0
+        let limit = Double(state.readingSessionLength.seconds)
+        var verses: [Verse] = []
+        var seconds = 0.0
+        for verse in surah.verses where verse.id >= from.ayah {
+            // Stop at the end of a page once there's enough to read.
+            if seconds >= limit, let last = verses.last,
+               Mushaf.page(surah: surah.id, ayah: verse.id) != Mushaf.page(surah: surah.id, ayah: last.id) { break }
+            verses.append(verse)
+            seconds += Double(verse.durationSeconds) * scale
+        }
+        return verses.isEmpty ? nil : ReadingSegment(surah: surah, wirdId: Khatm.segmentId, verses: verses)
+    }
+
+    // MARK: - Khatm
+
+    func startKhatm(page: Int, days: Int) { state.khatm = Khatm.start(page: page, days: days) }
+
+    func rescheduleKhatm(days: Int) {
+        guard let plan = state.khatm else { return }
+        state.khatm = Khatm.reschedule(plan, days: days)
+    }
+
+    func stopKhatm() { state.khatm = nil }
 
     /// Next page of a wird surah, after ayah `after` (or after today's progress when nil).
     private func wirdSegment(_ id: Int, after: Int?) -> ReadingSegment? {

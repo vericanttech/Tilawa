@@ -192,6 +192,19 @@ struct WirdItem: Codable, Equatable, Identifiable {
     }
 }
 
+/// A plan to read the whole Quran by `endDay`, page after page in Mushaf order from `startPage`.
+/// Places are ayahs counted through the whole Quran from 0 (see `Mushaf.index`).
+struct KhatmPlan: Codable, Equatable {
+    var startPage: Int
+    var startDay: Date
+    var endDay: Date
+    /// The next ayah to read; `Mushaf.ayahCount` once the plan is finished.
+    var next: Int
+    /// Where `next` stood when `day` began, to tell how much was read that day.
+    var dayStartNext: Int
+    var day: Date
+}
+
 /// How far into a wird surah the person got on `day` (highest ayah read).
 struct WirdProgress: Codable, Equatable {
     var day: Date
@@ -233,6 +246,9 @@ struct AppState: Codable {
     /// Today's progress per wird item id; older days are ignored.
     var wirdProgress: [Int: WirdProgress] = [:]
     var wirdsCompleted: Int = 0
+    /// The khatm plan, if one is set (see Khatm).
+    var khatm: KhatmPlan?
+    var khatmsCompleted: Int = 0
     /// Every ayah read, one bit each in Quran order (see Mushaf.markRead): lights the Mushaf on Progress.
     var readAyahs = Data()
     /// Pages finished today (for "pages lit today"); `pagesLitDay` is the day they belong to.
@@ -257,7 +273,7 @@ struct AppState: Codable {
              hasCompletedOnboarding, goal, readIn, showArabic, showMeaning,
              timesThroughSurah, surahsCompleted,
              reviewItems, totalReviews, dailyAyahs,
-             wird, wirdProgress, wirdsCompleted, isPro,
+             wird, wirdProgress, wirdsCompleted, khatm, khatmsCompleted, isPro,
              readAyahs, pagesLitToday, pagesLitDay, readAyahsSeeded,
              remindersOn, remindEveryHours, remindFrom, remindUntil
     }
@@ -299,6 +315,8 @@ struct AppState: Codable {
         wird = try c.decodeIfPresent([WirdItem].self, forKey: .wird) ?? []
         wirdProgress = try c.decodeIfPresent([Int: WirdProgress].self, forKey: .wirdProgress) ?? [:]
         wirdsCompleted = try c.decodeIfPresent(Int.self, forKey: .wirdsCompleted) ?? 0
+        khatm = try c.decodeIfPresent(KhatmPlan.self, forKey: .khatm)
+        khatmsCompleted = try c.decodeIfPresent(Int.self, forKey: .khatmsCompleted) ?? 0
         isPro = try c.decodeIfPresent(Bool.self, forKey: .isPro) ?? false
         readAyahs = try c.decodeIfPresent(Data.self, forKey: .readAyahs) ?? Data()
         pagesLitToday = try c.decodeIfPresent([Int].self, forKey: .pagesLitToday) ?? []

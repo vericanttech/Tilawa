@@ -258,6 +258,13 @@ extension Mushaf {
     /// The ayah's place in the whole Quran, from 0.
     static func index(surah: Int, ayah: Int) -> Int { offsets[surah - 1] + ayah - 1 }
 
+    /// The ayah at place `index` in the whole Quran.
+    static func ref(_ index: Int) -> Ref {
+        let i = min(max(index, 0), ayahCount - 1)
+        let surah = (1...114).last { offsets[$0 - 1] <= i } ?? 1
+        return Ref(surah: surah, ayah: i - offsets[surah - 1] + 1)
+    }
+
     /// The ayahs on a page, as places in the whole Quran.
     static func indices(onPage page: Int) -> Range<Int> {
         let a = start(pageStarts, page - 1), b = start(pageStarts, page)

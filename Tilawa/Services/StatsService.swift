@@ -181,6 +181,8 @@ final class StatsService {
         state.readAyahs = Data()
         state.pagesLitToday = []
         state.pagesLitDay = nil
+        state.khatm = nil
+        state.khatmsCompleted = 0
         saveState(state)
     }
 }
@@ -273,5 +275,96 @@ enum Wird {
         let cal = Calendar.current
         let today = cal.startOfDay(for: now)
         return (1...60).lazy.compactMap { cal.date(byAdding: .day, value: $0, to: today) }.first { item.isDue(on: $0) }
+    }
+}
+
+// MARK: - Khatm
+
+/// Reading the whole Quran by a date: the pages for each day are worked out from what's left, so a missed
+/// day or a big one simply changes the days ahead.
+enum Khatm {
+    /// Marks a khatm page in `ReadingSegment.wirdId` (wird ids are never negative).
+    static let segmentId = -1
+
+    private static var calendar: Calendar { Calendar.current }
+
+    private static func days(from a: Date, to b: Date) -> Int {
+        calendar.dateComponents([.day], from: calendar.startOfDay(for: a), to: calendar.startOfDay(for: b)).day ?? 0
+    }
+
+    static func start(page: Int, days count: Int, now: Date = Date()) -> KhatmPlan {
+        let today = calendar.startOfDay(for: now)
+        let next = Mushaf.indices(onPage: min(max(page, 1), Mushaf.pageCount)).lowerBound
+        let end = calendar.date(byAdding: .day, value: max(count, 1) - 1, to: today) ?? today
+        return KhatmPlan(startPage: page, startDay: today, endDay: end, next: next, dayStartNext: next, day: today)
+    }
+
+    /// A new date for the same plan: progress and today's count stay.
+    static func reschedule(_ plan: KhatmPlan, days count: Int, now: Date = Date()) -> KhatmPlan {
+        var plan = plan
+        let today = calendar.startOfDay(for: now)
+        plan.endDay = calendar.date(byAdding: .day, value: max(count, 1) - 1, to: today) ?? today
+        return plan
+    }
+
+    static func isComplete(_ plan: KhatmPlan) -> Bool { plan.next >= Mushaf.ayahCount }
+
+    /// Pages of the Mushaf wholly before place `next`.
+    private static func pagesBefore(_ next: Int) -> Int {
+        if next >= Mushaf.ayahCount { return Mushaf.pageCount }
+        let ref = Mushaf.ref(next)
+        return Mushaf.page(surah: ref.surah, ayah: ref.ayah) - 1
+    }
+
+    static func totalPages(_ plan: KhatmPlan) -> Int { Mushaf.pageCount - plan.startPage + 1 }
+    static func pagesDone(_ plan: KhatmPlan) -> Int { min(max(pagesBefore(plan.next) - (plan.startPage - 1), 0), totalPages(plan)) }
+    static func pagesLeft(_ plan: KhatmPlan) -> Int { totalPages(plan) - pagesDone(plan) }
+    static func currentPage(_ plan: KhatmPlan) -> Int { isComplete(plan) ? Mushaf.pageCount : pagesBefore(plan.next) + 1 }
+    static func daysLeft(_ plan: KhatmPlan, now: Date = Date()) -> Int { days(from: now, to: plan.endDay) + 1 }
+
+    struct Today {
+        /// Pages to read today to finish on time, worked out from what was left this morning.
+        let target: Int
+        let read: Int
+        let left: Int
+        /// Days left including today; 0 or less once the date has passed.
+        let daysLeft: Int
+        var overdue: Bool { daysLeft <= 0 }
+    }
+
+    static func today(_ plan: KhatmPlan, now: Date = Date()) -> Today {
+        let morning = calendar.isDate(plan.day, inSameDayAs: now) ? plan.dayStartNext : plan.next
+        let doneThisMorning = pagesBefore(morning)
+        let read = pagesBefore(plan.next) - doneThisMorning
+        let left = daysLeft(plan, now: now)
+        guard left > 0 else { return Today(target: 0, read: read, left: 0, daysLeft: left) }
+        let target = Int((Double(Mushaf.pageCount - doneThisMorning) / Double(left)).rounded(.up))
+        return Today(target: target, read: read, left: max(target - read, 0), daysLeft: left)
+    }
+
+    /// Pages a day for `pages` over `days` days.
+    static func perDay(pages: Int, days: Int) -> Int { Int((Double(pages) / Double(max(days, 1))).rounded(.up)) }
+
+    /// Moves the plan on past `ayahs` of `surah`, if they carry on from where it is.
+    static func record(_ plan: KhatmPlan, surah: Int, ayahs: [Int], now: Date = Date()) -> KhatmPlan {
+        var plan = plan
+        if !calendar.isDate(plan.day, inSameDayAs: now) {
+            plan.day = calendar.startOfDay(for: now)
+            plan.dayStartNext = plan.next
+        }
+        guard let lo = ayahs.min(), let hi = ayahs.max() else { return plan }
+        let first = Mushaf.index(surah: surah, ayah: lo), last = Mushaf.index(surah: surah, ayah: hi)
+        if first <= plan.next && last >= plan.next { plan.next = last + 1 }
+        return plan
+    }
+
+    /// Days until the next Ramadan begins (to the day before), or nil when it is under way or under a week off.
+    static func daysUntilRamadan(now: Date = Date()) -> Int? {
+        let hijri = Calendar(identifier: .islamicUmmAlQura)
+        let parts = hijri.dateComponents([.year, .month], from: now)
+        guard let year = parts.year, let month = parts.month, month != 9 else { return nil }
+        guard let ramadan = hijri.date(from: DateComponents(year: month < 9 ? year : year + 1, month: 9, day: 1)) else { return nil }
+        let count = days(from: now, to: ramadan)
+        return count >= 7 ? count : nil
     }
 }

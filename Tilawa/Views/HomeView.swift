@@ -11,6 +11,7 @@ struct HomeView: View {
     @State private var timer: Timer?
     @State private var showingPicker = false
     @State private var showingWirdSheet = false
+    @State private var showingKhatmSheet = false
 
     private let quran = QuranService.shared
     private var surah: Surah? { quran.surah(id: appState.state.selectedSurahId) }
@@ -28,6 +29,11 @@ struct HomeView: View {
                     if !due.isEmpty {
                         WirdCard(appState: appState, shield: shield, items: due, now: context.date) {
                             showingWirdSheet = true
+                        }
+                    }
+                    if let plan = appState.state.khatm {
+                        KhatmCard(appState: appState, shield: shield, plan: plan, now: context.date) {
+                            showingKhatmSheet = true
                         }
                     }
                     if let surah { nowCard(surah) }
@@ -48,6 +54,7 @@ struct HomeView: View {
         .background(DesignTokens.mist.ignoresSafeArea())
         .familyActivityPicker(isPresented: $showingPicker, selection: $shield.selection)
         .sheet(isPresented: $showingWirdSheet) { WirdEditorSheet(appState: appState, editing: nil) }
+        .sheet(isPresented: $showingKhatmSheet) { KhatmSheet(appState: appState) }
         .onChange(of: shield.selection) { _ in
             shield.saveSelection()
             shield.applyShield()
