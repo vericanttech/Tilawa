@@ -7,6 +7,8 @@ struct ProgressTabView: View {
     @ObservedObject var appState: AppStateStore
 
     private let quran = QuranService.shared
+    /// The picture of the Mushaf card and page map, while the share sheet is open.
+    @State private var sharing: SharedImage?
 
     /// Pages finished today: the app's warm streak colour, a little lighter so it reads as a square.
     private static let todayPage = Color(red: 201 / 255, green: 138 / 255, blue: 62 / 255)
@@ -16,9 +18,23 @@ struct ProgressTabView: View {
         let finishedJuz = (1...30).filter { Mushaf.pages(ofJuz: $0).allSatisfy { states[$0 - 1] == .read } }
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Progress")
-                    .font(DesignTokens.largeTitle)
-                    .foregroundColor(DesignTokens.ink)
+                HStack {
+                    Text(tr("tab.progress"))
+                        .font(DesignTokens.largeTitle)
+                        .foregroundColor(DesignTokens.ink)
+                    Spacer()
+                    Button {
+                        sharing = shareImage(states: states, finishedJuz: finishedJuz).map(SharedImage.init)
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundColor(DesignTokens.ink)
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(DesignTokens.surface))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(tr("progress.share"))
+                }
 
                 mushafCard(states: states)
                 pageByPageCard(states: states, finishedJuz: finishedJuz)
@@ -33,6 +49,32 @@ struct ProgressTabView: View {
             .padding(.bottom, 32)
         }
         .background(DesignTokens.mist.ignoresSafeArea())
+        .sheet(item: $sharing) { shared in
+            ActivityView(items: [shared.image])
+                .ignoresSafeArea()
+        }
+    }
+
+    /// The Mushaf card and the page map as a picture: on the app's background with a margin, and "Tilawa"
+    /// underneath so whoever receives it knows where it's from.
+    @MainActor
+    private func shareImage(states: [Mushaf.PageState], finishedJuz: [Int]) -> UIImage? {
+        let content = VStack(alignment: .leading, spacing: 16) {
+            mushafCard(states: states)
+            pageByPageCard(states: states, finishedJuz: finishedJuz)
+            Text(tr("share.mark"))
+                .font(.system(size: 15, weight: .bold))
+                .tracking(2)
+                .foregroundColor(DesignTokens.accent)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
+        }
+        .padding(20)
+        .frame(width: UIScreen.main.bounds.width)
+        .background(DesignTokens.mist)
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = UIScreen.main.scale
+        return renderer.uiImage
     }
 
     // MARK: The Mushaf and this week
@@ -59,28 +101,29 @@ struct ProgressTabView: View {
         let cal = Calendar.current
         let todayStart = cal.startOfDay(for: Date())
         let weekday = DateFormatter()
-        weekday.dateFormat = "EEE"
+        weekday.locale = L10n.locale
+        weekday.setLocalizedDateFormatFromTemplate("EEE")
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Overline(text: "The Mushaf")
+                    Overline(text: tr("mushaf.title"))
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("\(read)")
                             .font(.system(size: 34, weight: .bold))
                             .foregroundColor(DesignTokens.ink)
-                        Text("of 604 pages")
+                        Text(tr("mushaf.of_pages").trimmingCharacters(in: .whitespaces))
                             .font(.system(size: 15))
                             .foregroundColor(DesignTokens.muted)
                     }
                     if today > 0 {
-                        Text("+\(today) today")
+                        Text(tr("mushaf.today", today))
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(DesignTokens.streak)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
                             .background(Capsule().fill(DesignTokens.streakTint))
                     } else if read == 0 {
-                        Text("Each page you finish fills in below.")
+                        Text(tr("mushaf.fills_in"))
                             .font(DesignTokens.caption)
                             .foregroundColor(DesignTokens.muted)
                     }
@@ -96,27 +139,27 @@ struct ProgressTabView: View {
                         Text(read > 0 && percent == 0 ? "<1%" : "\(percent)%")
                             .font(.system(size: 17, weight: .bold))
                             .foregroundColor(DesignTokens.ink)
-                        Text("khatm")
+                        Text(tr("mushaf.khatm"))
                             .font(.system(size: 9))
                             .foregroundColor(DesignTokens.muted)
                     }
                 }
                 .frame(width: 72, height: 72)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(percent) percent of a khatm")
+                .accessibilityLabel(tr("mushaf.khatm_desc", percent))
             }
 
             Rectangle().fill(DesignTokens.hairline).frame(height: 1)
 
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Overline(text: "This week")
+                    Overline(text: tr("week.title"))
                     Spacer()
                     HStack(spacing: 6) {
                         Image(systemName: "book.fill")
                             .font(.system(size: 12, weight: .semibold))
                             .accessibilityHidden(true)
-                        Text(streak == 0 ? "Longest \(longest) days" : streak == 1 ? "1 day in a row" : "\(streak) days in a row")
+                        Text(streak == 0 ? trp("week.longest", longest) : trp("week.in_a_row", streak))
                             .font(.system(size: 13, weight: .semibold))
                     }
                     .foregroundColor(DesignTokens.streak)
@@ -142,7 +185,7 @@ struct ProgressTabView: View {
                                         .stroke(isToday ? DesignTokens.streak : .clear, lineWidth: 1.5)
                                         .padding(-3)
                                 )
-                            Text(isToday ? "Today" : weekday.string(from: day))
+                            Text(isToday ? tr("week.today_short") : weekday.string(from: day))
                                 .font(.system(size: 11, weight: isToday ? .semibold : .regular))
                                 .foregroundColor(isToday ? DesignTokens.streak : DesignTokens.muted)
                                 .lineLimit(1)
@@ -153,10 +196,10 @@ struct ProgressTabView: View {
                 }
                 .padding(.horizontal, 3)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Read on \(week.filter { $0 > 0 }.count) of the last 7 days")
+                .accessibilityLabel(tr("week.read_on", week.filter { $0 > 0 }.count))
                 // Only after a break: a gentle nudge, no "streak lost".
                 if streak == 0 && week[6] == 0 {
-                    Text("Read today to start a new run.")
+                    Text(tr("week.new_run"))
                         .font(DesignTokens.caption)
                         .foregroundColor(DesignTokens.muted)
                 }
@@ -186,11 +229,11 @@ struct ProgressTabView: View {
         let cell = max(8, floor(width / CGFloat(widest) * 2) / 2)
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Overline(text: "Page by page")
+                Overline(text: tr("map.title"))
                     .padding(.leading, 4)
                 Spacer()
                 if !finishedJuz.isEmpty {
-                    Text(finishedJuz.count == 1 ? "Juz \(finishedJuz[0]) complete" : "\(finishedJuz.count) juz complete")
+                    Text(finishedJuz.count == 1 ? tr("map.juz_complete", finishedJuz[0]) : trp("map.juz_count", finishedJuz.count))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(DesignTokens.onAccentTint)
                         .padding(.horizontal, 10)
@@ -221,11 +264,11 @@ struct ProgressTabView: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(read) of 604 Mushaf pages read" + (finishedJuz.isEmpty ? "" : ", \(finishedJuz.count) juz complete"))
+            .accessibilityLabel(tr("map.desc", read) + (finishedJuz.isEmpty ? "" : ", " + trp("map.juz_count", finishedJuz.count)))
             HStack(spacing: 14) {
-                legend(DesignTokens.accent, "Read")
-                legend(DesignTokens.heat[1], "Started")
-                legend(Self.todayPage, "Today")
+                legend(DesignTokens.accent, tr("map.read"))
+                legend(DesignTokens.heat[1], tr("map.started"))
+                legend(Self.todayPage, tr("map.today"))
             }
             .padding(.leading, 4)
             .accessibilityHidden(true)
@@ -259,18 +302,18 @@ struct ProgressTabView: View {
         case .review:
             let strong = surah.map { StatsService.shared.strongVerseCount(in: $0, state: s) } ?? 0
             return [
-                Stat(value: "\(strong)/\(surah?.totalVerses ?? 0)", label: "Verses strong"),
-                Stat(value: "\(s.totalReviews)", label: "Reviews done"),
+                Stat(value: "\(strong)/\(surah?.totalVerses ?? 0)", label: tr("stat.strong")),
+                Stat(value: "\(s.totalReviews)", label: tr("stat.reviews")),
             ]
         case .familiar:
             return [
-                Stat(value: "\(s.timesThroughSurah)×", label: "Through \(surah?.name ?? "the surah")"),
-                Stat(value: "\(s.totalAyahsRead)", label: "Verses read"),
+                Stat(value: "\(s.timesThroughSurah)×", label: tr("stat.through", surah?.title ?? tr("stat.the_surah"))),
+                Stat(value: "\(s.totalAyahsRead)", label: tr("stat.verses_read")),
             ]
         case .meaning:
             return [
-                Stat(value: "\(s.totalAyahsRead)", label: "Verses understood"),
-                Stat(value: "\(s.surahsCompleted)", label: "Surahs finished"),
+                Stat(value: "\(s.totalAyahsRead)", label: tr("stat.understood")),
+                Stat(value: "\(s.surahsCompleted)", label: tr("stat.surahs_finished")),
             ]
         }
     }
@@ -290,4 +333,20 @@ struct ProgressTabView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 18, radius: DesignTokens.radiusXl)
     }
+}
+
+private struct SharedImage: Identifiable {
+    let id = UUID()
+    let image: UIImage
+}
+
+/// The system share sheet.
+private struct ActivityView: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

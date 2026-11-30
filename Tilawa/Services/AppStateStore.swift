@@ -7,14 +7,16 @@ import WidgetKit
 final class AppStateStore: ObservableObject {
     @Published var state: AppState {
         didSet {
+            L10n.language = state.language
             StatsService.shared.saveState(state)
             ShieldContext.write(from: state)
-            if oldValue.reminderKey != state.reminderKey { rescheduleReminders() }
+            if oldValue.reminderKey != state.reminderKey || oldValue.language != state.language { rescheduleReminders() }
             if oldValue.hasCompletedOnboarding != state.hasCompletedOnboarding ||
                 oldValue.selectedSurahId != state.selectedSurahId ||
                 oldValue.currentChunkIndex != state.currentChunkIndex ||
                 oldValue.readIn != state.readIn ||
-                oldValue.goal != state.goal {
+                oldValue.goal != state.goal ||
+                oldValue.language != state.language {
                 updateReadingWidget()
             }
         }
@@ -32,6 +34,7 @@ final class AppStateStore: ObservableObject {
         var loaded = StatsService.shared.loadState()
         StatsService.shared.resetDailyCountIfNeeded(state: &loaded)
         Mushaf.seedIfNeeded(&loaded, quran: QuranService.shared)
+        L10n.language = loaded.language
         state = loaded
         ShieldContext.write(from: loaded)
     }
@@ -117,8 +120,12 @@ final class AppStateStore: ObservableObject {
                     }
                     return ReadingWidgetSnapshot.Ayah(id: verse.id, text: verse.text, isArabic: true)
                 }
+                let keys = ["widget.continue", "widget.pick_up", "widget.review_moment", "action.review_now", "goal.review.title"]
+                var labels = Dictionary(uniqueKeysWithValues: keys.map { ($0, tr($0)) })
+                labels["ayah"] = tr("ref.ayah", "%1$@")
+                labels["ayahs"] = tr("ref.ayahs", "%1$@")
                 snapshot = ReadingWidgetSnapshot(
-                    surahName: surah.name, surahNumber: surah.id, ayahs: ayahs, isReview: isReview
+                    surahName: surah.title, surahNumber: surah.id, ayahs: ayahs, isReview: isReview, labels: labels
                 )
             }
         }
@@ -164,7 +171,7 @@ final class AppStateStore: ObservableObject {
             var updated = state
             let finished = Wird.record(&updated, item: item, surah: segment.surah, verses: segment.verses)
             state = updated
-            return finished ? segment.surah.name : nil
+            return finished ? segment.surah.title : nil
         }
         // A page can hold several chunks: move past those read to their end. Someone who stopped partway
         // through one starts there again next time (the verses they did read are counted all the same).
@@ -176,7 +183,7 @@ final class AppStateStore: ObservableObject {
             return nil
         }
         let finishedPass = recordRead(ayahCount: segment.verses.count, surah: segment.surah, chunks: chunksRead)
-        return finishedPass ? segment.surah.name : nil
+        return finishedPass ? segment.surah.title : nil
     }
 
     /// What the done screen shows after `read` pages (already recorded).
@@ -185,23 +192,23 @@ final class AppStateStore: ObservableObject {
         let count = read.reduce(0) { $0 + $1.verses.count }
         let chip: String
         if let name = finished.last {
-            chip = "Finished \(name)"
+            chip = tr("done.finished", name)
         } else if let wirdId = last.wirdId {
             let upTo = state.wird.first { $0.id == wirdId }.map { Wird.upTo(state, $0) } ?? lastVerse.id
-            chip = "\(last.surah.name) \(upTo)/\(last.surah.totalVerses)"
+            chip = tr("done.progress", last.surah.title, upTo, last.surah.totalVerses)
         } else if state.goal == .familiar {
-            chip = "\(last.surah.name) · \(Ordinal.string(state.timesThroughSurah + 1)) time through"
+            chip = tr("done.time_through", last.surah.title, L10n.ordinal(state.timesThroughSurah + 1))
         } else {
-            chip = "\(last.surah.name) \(lastVerse.id)/\(last.surah.totalVerses)"
+            chip = tr("done.progress", last.surah.title, lastVerse.id, last.surah.totalVerses)
         }
         let keep = last.verses.last(where: { $0.translation != nil }) ?? lastVerse
         return DoneInfo(
-            headline: count == 1 ? "1 verse read" : "\(count) verses read",
+            headline: trp("done.verses_read", count),
             chip: chip,
-            cardLabel: "Take with you",
+            cardLabel: tr("done.take_with_you"),
             cardText: keep.translation.map { "“\($0)”" } ?? keep.text,
             cardTextIsArabic: keep.translation == nil,
-            cardRef: "\(last.surah.name) \(last.surah.id):\(keep.id)"
+            cardRef: "\(last.surah.title) \(last.surah.id):\(keep.id)"
         )
     }
 
@@ -328,7 +335,7 @@ enum Reminders {
                 let upTo = cal.isDate(day, inSameDayAs: now) ? Wird.upTo(state, item, now: now) : 0
                 let verses = Wird.nextVerses(surah, after: upTo, for: state)
                 guard !verses.isEmpty else { continue }
-                let title = upTo == 0 ? "Time for your wird · \(surah.name)" : "Continue your wird · \(surah.name)"
+                let title = upTo == 0 ? tr("notif.wird_start", surah.title) : tr("notif.wird_continue", surah.title)
                 result.append((time, reading(title: title, surah: surah, verses: verses, state: state)))
             }
         }
@@ -352,17 +359,17 @@ enum Reminders {
             let upTo = sameDay ? Wird.upTo(state, item, now: now) : 0
             let verses = Wird.nextVerses(surah, after: upTo, for: state)
             if !verses.isEmpty {
-                return reading(title: "Today’s wird · \(surah.name)", surah: surah, verses: verses, state: state)
+                return reading(title: tr("notif.wird_today", surah.title), surah: surah, verses: verses, state: state)
             }
         }
         guard let surah = quran.surah(id: state.selectedSurahId), !surah.chunks.isEmpty else { return nil }
         if state.goal == .review {
             let content = UNMutableNotificationContent()
-            content.title = "Quick muraja’ah · \(surah.name)"
+            content.title = tr("notif.quick_review", surah.title)
             if let verse = StatsService.shared.nextReviewVerse(in: surah, state: state, now: time) {
-                content.body = "Can you recall ayah \(verse.id)? About 15 seconds."
+                content.body = tr("notif.recall", verse.id)
             } else {
-                content.body = "Can you recall the next ayah? About 15 seconds."
+                content.body = tr("remind.preview_recall")
             }
             content.sound = .default
             return content
@@ -370,7 +377,7 @@ enum Reminders {
         let range = surah.pageChunks(from: state.currentChunkIndex, seconds: state.readingSessionLength.seconds, withMeaning: state.goal == .meaning)
         let verses = surah.verses(inChunks: range)
         guard !verses.isEmpty else { return nil }
-        return reading(title: "A few verses of \(surah.name)", surah: surah, verses: verses, state: state)
+        return reading(title: tr("notif.few_verses", surah.title), surah: surah, verses: verses, state: state)
     }
 
     private static func reading(title: String, surah: Surah, verses: [Verse], state: AppState) -> UNMutableNotificationContent {
@@ -383,10 +390,10 @@ enum Reminders {
         case .english: line = first.translation ?? first.transliteration
         }
         let range = verses.count == 1 ? "\(surah.id):\(first.id)" : "\(surah.id):\(first.id)–\(verses.last!.id)"
-        let count = verses.count == 1 ? "1 verse" : "\(verses.count) verses"
+        let count = trp("count.verses", verses.count)
         let content = UNMutableNotificationContent()
         content.title = title
-        content.body = "\(line)\n\(surah.name) \(range) · \(count)"
+        content.body = "\(line)\n\(surah.title) \(range) · \(count)"
         content.sound = .default
         content.threadIdentifier = "tilawa.reminders"
         return content
@@ -422,22 +429,22 @@ enum ShieldContext {
         // A wird due today comes first: the shield says so.
         if let item = Wird.current(state, quran: quran), let wirdSurah = quran.surah(id: item.surahId) {
             let verses = Wird.nextVerses(wirdSurah, after: Wird.upTo(state, item))
-            let count = verses.count == 1 ? "1 verse" : "\(verses.count) verses"
+            let count = trp("count.verses", verses.count)
             defaults.set(ReadingGoal.familiar.rawValue, forKey: goalKey)
-            defaults.set(wirdSurah.name, forKey: surahNameKey)
-            defaults.set("Today’s wird: read \(count) of \(wirdSurah.name) to open it.", forKey: detailKey)
+            defaults.set(wirdSurah.title, forKey: surahNameKey)
+            defaults.set(tr("pause.wird", count, wirdSurah.title), forKey: detailKey)
             return
         }
         guard let surah = quran.surah(id: state.selectedSurahId) else { return }
-        defaults.set(surah.name, forKey: surahNameKey)
+        defaults.set(surah.title, forKey: surahNameKey)
 
         let detail: String
         switch state.goal {
         case .review:
             if let verse = StatsService.shared.nextReviewVerse(in: surah, state: state) {
-                detail = "Quick muraja’ah: recall \(surah.name), ayah \(verse.id).\nAbout 15 seconds."
+                detail = tr("pause.review_ayah", surah.title, verse.id)
             } else {
-                detail = "Quick muraja’ah of \(surah.name)."
+                detail = tr("pause.review", surah.title)
             }
         case .familiar, .meaning:
             let index = min(state.currentChunkIndex, max(0, surah.chunks.count - 1))
@@ -445,9 +452,8 @@ enum ShieldContext {
             let count = chunk?.ayahIds.count ?? 1
             var seconds = chunk?.durationSeconds ?? 20
             if state.goal == .meaning { seconds = Int(Double(seconds) * 1.6) }
-            let verses = count == 1 ? "1 verse" : "\(count) verses"
-            let withMeaning = state.goal == .meaning ? ", with meaning," : ""
-            detail = "Read \(verses) of \(surah.name)\(withMeaning) to open it.\nAbout \(roundedSeconds(seconds)) seconds."
+            let verses = trp("count.verses", count)
+            detail = tr(state.goal == .meaning ? "pause.read_meaning" : "pause.read", verses, surah.title, roundedSeconds(seconds))
         }
         defaults.set(detail, forKey: detailKey)
     }

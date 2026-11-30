@@ -14,6 +14,11 @@ struct ReadingWidgetSnapshot: Codable, Equatable {
     let surahNumber: Int
     let ayahs: [Ayah]
     let isReview: Bool
+    /// The widget's wording in the app's language (the widget can't read the app's settings).
+    /// "%1$@" in "ayah" and "ayahs" is the reference, e.g. "2:255".
+    var labels: [String: String]? = nil
+
+    func label(_ key: String, _ english: String) -> String { labels?[key] ?? english }
 
     private static var fileURL: URL? {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "TilawaReadingAppGroup") as? String else {

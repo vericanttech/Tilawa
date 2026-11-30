@@ -202,20 +202,25 @@ enum Wird {
         var remindAt: Int = 9 * 60
     }
 
-    static let presets: [Preset] = [
-        Preset(surahId: 18, weekdays: [5], note: "Al-Kahf on Fridays", remindAt: 9 * 60),
-        Preset(surahId: 67, everyDays: 1, note: "Al-Mulk every night", remindAt: 21 * 60),
-        Preset(surahId: 36, everyDays: 2, note: "Ya-Sin every 2 days", remindAt: 7 * 60),
-        Preset(surahId: 56, everyDays: 1, note: "Al-Waqi'ah every night", remindAt: 21 * 60),
-        Preset(surahId: 32, everyDays: 1, note: "As-Sajdah every night", remindAt: 21 * 60),
-    ]
+    /// Worded in the app language, so built each time.
+    static var presets: [Preset] { [
+        Preset(surahId: 18, weekdays: [5], note: tr("preset.kahf"), remindAt: 9 * 60),
+        Preset(surahId: 67, everyDays: 1, note: tr("preset.mulk"), remindAt: 21 * 60),
+        Preset(surahId: 36, everyDays: 2, note: tr("preset.yasin"), remindAt: 7 * 60),
+        Preset(surahId: 56, everyDays: 1, note: tr("preset.waqiah"), remindAt: 21 * 60),
+        Preset(surahId: 32, everyDays: 1, note: tr("preset.sajdah"), remindAt: 21 * 60),
+    ] }
 
-    static func canAdd(_ state: AppState) -> Bool { state.isPro || state.wird.count < freeLimit }
+    // Tilawa Plus is off for now: every wird is free and as many as you like. To bring it back, restore
+    // these two and the commented-out test-build switch in HomeView.swift (WirdSettings).
+    // static func canAdd(_ state: AppState) -> Bool { state.isPro || state.wird.count < freeLimit }
+    // static func activeItems(_ state: AppState) -> [WirdItem] {
+    //     state.isPro ? state.wird : Array(state.wird.prefix(freeLimit))
+    // }
+    static func canAdd(_ state: AppState) -> Bool { true }
 
-    /// Items that count: all of them with Plus, otherwise the first `freeLimit`.
-    static func activeItems(_ state: AppState) -> [WirdItem] {
-        state.isPro ? state.wird : Array(state.wird.prefix(freeLimit))
-    }
+    /// Items that count: all of them (with Tilawa Plus back, only the first `freeLimit` without it).
+    static func activeItems(_ state: AppState) -> [WirdItem] { state.wird }
 
     static func available(_ state: AppState, now: Date = Date()) -> [WirdItem] {
         activeItems(state).filter { $0.isAvailable(at: now) }

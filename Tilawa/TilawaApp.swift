@@ -88,19 +88,19 @@ struct TilawaApp: App {
                 } else if showMainTabs {
                     TabView(selection: $selectedTab) {
                         HomeView(appState: appState, shield: shield)
-                            .tabItem { Label("Today", systemImage: "sun.max") }
+                            .tabItem { Label(tr("tab.today"), systemImage: "sun.max") }
                             .tag(0)
 
                         SetupView(appState: appState, shield: shield)
-                            .tabItem { Label("Surahs", systemImage: "book") }
+                            .tabItem { Label(tr("tab.surahs"), systemImage: "book") }
                             .tag(1)
 
                         ProgressTabView(appState: appState)
-                            .tabItem { Label("Progress", systemImage: "chart.bar") }
+                            .tabItem { Label(tr("tab.progress"), systemImage: "chart.bar") }
                             .tag(2)
 
                         SettingsView(appState: appState, shield: shield)
-                            .tabItem { Label("Settings", systemImage: "gearshape") }
+                            .tabItem { Label(tr("tab.settings"), systemImage: "gearshape") }
                             .tag(3)
                     }
                     .tint(DesignTokens.accent)
@@ -108,6 +108,9 @@ struct TilawaApp: App {
                     GateView(appState: appState, shield: shield)
                 }
             }
+            .id(appState.state.language)
+            .environment(\.locale, L10n.locale(appState.state.language))
+            .environment(\.layoutDirection, appState.state.language == .arabic ? .rightToLeft : .leftToRight)
             .onAppear {
                 quran.load()
                 appState.updateReadingWidget()

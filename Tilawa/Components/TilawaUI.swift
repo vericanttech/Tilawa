@@ -151,7 +151,7 @@ struct LineProgress: View {
         }
         .frame(height: height)
         .accessibilityElement()
-        .accessibilityValue("\(Int((value * 100).rounded())) percent")
+        .accessibilityValue(tr("common.percent", Int((value * 100).rounded())))
     }
 }
 
@@ -173,7 +173,7 @@ struct RingProgress: View {
         }
         .frame(width: size, height: size)
         .accessibilityElement()
-        .accessibilityLabel("\(Int((value * 100).rounded())) percent")
+        .accessibilityLabel(tr("common.percent", Int((value * 100).rounded())))
     }
 }
 
@@ -191,7 +191,7 @@ struct StepBars: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("Step \(current) of \(total)")
+        .accessibilityLabel(tr("onb.step", current, total))
     }
 }
 
@@ -307,7 +307,7 @@ struct FootnotesView: View {
     var body: some View {
         if !notes.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                Button(open ? "Hide translator’s notes" : "Translator’s notes (\(notes.count))") {
+                Button(open ? tr("notes.hide") : tr("notes.show", notes.count)) {
                     withAnimation(.easeInOut(duration: 0.2)) { open.toggle() }
                 }
                 .font(.system(size: 13, weight: .semibold))

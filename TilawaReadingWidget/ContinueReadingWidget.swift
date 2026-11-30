@@ -78,9 +78,9 @@ struct ContinueReadingView: View {
 
             Group {
                 if let reading, reading.isReview {
-                    Text("Muraja’ah")
+                    Text(reading.label("goal.review.title", "Muraja’ah"))
                 } else if let reading, let first = reading.ayahs.first {
-                    Text("Ayah \(reading.surahNumber):\(first.id)")
+                    Text(reading.label("ayah", "Ayah %1$@").replacingOccurrences(of: "%1$@", with: "\(reading.surahNumber):\(first.id)"))
                 } else {
                     Text("Continue reading")
                 }
@@ -117,11 +117,11 @@ struct ContinueReadingView: View {
                     .accessibilityAddTraits(.isHeader)
 
                 if reading.isReview {
-                    prompt("A moment for Muraja’ah", action: "Review now")
+                    prompt(reading.label("widget.review_moment", "A moment for Muraja’ah"), action: reading.label("action.review_now", "Review now"))
                 } else if let first = reading.ayahs.first {
                     preview(reading, first: first)
                 } else {
-                    prompt("Pick up where you left off.", action: "Continue reading")
+                    prompt(reading.label("widget.pick_up", "Pick up where you left off."), action: reading.label("widget.continue", "Continue reading"))
                 }
             } else {
                 Text("Continue Reading")
@@ -138,19 +138,19 @@ struct ContinueReadingView: View {
     private func preview(_ reading: ReadingWidgetSnapshot, first: ReadingWidgetSnapshot.Ayah) -> some View {
         ViewThatFits(in: .vertical) {
             if isMedium, reading.ayahs.count == 3, reading.ayahs.allSatisfy({ $0.isArabic == first.isArabic }) {
-                verses(reading.ayahs, surahNumber: reading.surahNumber)
+                verses(reading.ayahs, surahNumber: reading.surahNumber, in: reading)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if isMedium, reading.ayahs.count >= 2, reading.ayahs[1].isArabic == first.isArabic {
-                verses(Array(reading.ayahs.prefix(2)), surahNumber: reading.surahNumber)
+                verses(Array(reading.ayahs.prefix(2)), surahNumber: reading.surahNumber, in: reading)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            verses([first], surahNumber: reading.surahNumber)
+            verses([first], surahNumber: reading.surahNumber, in: reading)
         }
         .frame(maxHeight: .infinity, alignment: .bottomLeading)
     }
 
-    private func verses(_ ayahs: [ReadingWidgetSnapshot.Ayah], surahNumber: Int) -> some View {
+    private func verses(_ ayahs: [ReadingWidgetSnapshot.Ayah], surahNumber: Int, in reading: ReadingWidgetSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             if let first = ayahs.first, let last = ayahs.last {
                 Text(ayahs.map(\.text).joined(separator: "  ·  "))
@@ -161,8 +161,8 @@ struct ContinueReadingView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.layoutDirection, first.isArabic ? .rightToLeft : .leftToRight)
                 Text(first.id == last.id
-                     ? "Ayah \(surahNumber):\(first.id)"
-                     : "Ayahs \(surahNumber):\(first.id)–\(last.id)")
+                     ? reading.label("ayah", "Ayah %1$@").replacingOccurrences(of: "%1$@", with: "\(surahNumber):\(first.id)")
+                     : reading.label("ayahs", "Ayahs %1$@").replacingOccurrences(of: "%1$@", with: "\(surahNumber):\(first.id)–\(last.id)"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(muted)
                     .lineLimit(1)

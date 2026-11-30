@@ -31,13 +31,13 @@ struct GateView: View {
     }
 
     private var unlockText: String {
-        guard Features.appPausing else { return "Well done. Your next reminder picks up from here." }
+        guard Features.appPausing else { return tr("done.well_done") }
         switch shield.nextSessionDelay {
-        case .m15: return "Your apps are open for the next 15 minutes."
-        case .m30: return "Your apps are open for the next 30 minutes."
-        case .m60: return "Your apps are open for the next hour."
-        case .h2: return "Your apps are open for the next 2 hours."
-        case .none: return "Your apps are open."
+        case .m15: return tr("unlock.m15")
+        case .m30: return tr("unlock.m30")
+        case .m60: return tr("unlock.m60")
+        case .h2: return tr("unlock.h2")
+        case .none: return tr("unlock.none")
         }
     }
 
@@ -113,7 +113,7 @@ struct ReadingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            GateHeader(title: "Surah \(surah?.name ?? "")", onClose: onClose) { textMenu }
+            GateHeader(title: tr("gate.surah", surah?.title ?? ""), onClose: onClose) { textMenu }
 
             ScrollViewReader { proxy in
                 ZStack(alignment: .topTrailing) {
@@ -123,14 +123,14 @@ struct ReadingView: View {
                         // Room for the page thumbnail, so it doesn't cover the first verse.
                         Color.clear.frame(height: mushafPage == nil ? 0 : 78)
                         if page?.wirdId != nil && verses.first?.id == 1 {
-                            Text("TODAY’S WIRD")
+                            Text(tr("gate.todays_wird_caps"))
                                 .font(.system(size: 11, weight: .semibold))
                                 .tracking(1.5)
                                 .foregroundColor(DesignTokens.muted)
                                 .padding(.bottom, 16)
                         }
                         if appState.state.readIn == .english, verses.contains(where: { $0.translation == nil }) {
-                            Text("English meaning isn’t available for this surah yet.")
+                            Text(tr("gate.no_english"))
                                 .font(DesignTokens.caption)
                                 .foregroundColor(DesignTokens.muted)
                                 .multilineTextAlignment(.center)
@@ -240,15 +240,15 @@ struct ReadingView: View {
     }
 
     private var barLabel: String {
-        if sessionCount > 0 { return sessionCount == 1 ? "1 verse read" : "\(sessionCount) verses read" }
-        return page?.wirdId != nil ? "Today’s wird" : "Reading moment"
+        if sessionCount > 0 { return trp("done.verses_read", sessionCount) }
+        return page?.wirdId != nil ? tr("gate.todays_wird") : tr("gate.moment")
     }
 
     @ViewBuilder
     private func bottomButtons(for page: ReadingSegment) -> some View {
         if let next = appState.nextSegment(after: page) {
             HStack(spacing: 10) {
-                Button(next.surah.id != page.surah.id ? "Next: \(next.surah.name)" : "Keep reading") {
+                Button(next.surah.id != page.surah.id ? tr("gate.next_surah", next.surah.title) : tr("gate.keep_reading")) {
                     recordCurrent()
                     if let following = appState.nextSegment(after: page) {
                         self.page = following
@@ -257,11 +257,11 @@ struct ReadingView: View {
                     }
                 }
                 .buttonStyle(SoftButtonStyle())
-                Button("Done") { done() }
+                Button(tr("common.done")) { done() }
                     .buttonStyle(PrimaryButtonStyle())
             }
         } else {
-            Button(read.isEmpty ? "Done reading" : "Done") { done() }
+            Button(read.isEmpty ? tr("gate.done_reading") : tr("common.done")) { done() }
                 .buttonStyle(PrimaryButtonStyle())
         }
     }
@@ -276,7 +276,7 @@ struct ReadingView: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel("Text settings")
+        .accessibilityLabel(tr("gate.text_settings"))
     }
 
     /// Text settings in the reading style (the system menu looked out of place on the paper).
@@ -288,22 +288,22 @@ struct ReadingView: View {
                 .onTapGesture { withAnimation(.easeOut(duration: 0.18)) { showingTextSettings = false } }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                MenuLabel(text: "Read in")
+                MenuLabel(text: tr("aa.read_in"))
                 ReadInPicker(selection: Binding(get: { appState.state.readIn }, set: { appState.state.readIn = $0 }))
                     .padding(.top, 8)
-                MenuLabel(text: "Also show")
+                MenuLabel(text: tr("aa.also_show"))
                     .padding(.top, 16)
                 ForEach(Array(ReadIn.allCases.filter { $0 != appState.state.readIn }.enumerated()), id: \.element) { index, other in
                     if index > 0 { Rectangle().fill(DesignTokens.paperLine).frame(height: 1) }
                     switch other {
                     case .arabic:
-                        TextSettingRow(title: "Arabic", detail: "The verse in Arabic script",
+                        TextSettingRow(title: tr("aa.arabic"), detail: tr("aa.arabic_detail"),
                                        isOn: Binding(get: { appState.state.showArabic }, set: { appState.state.showArabic = $0 }))
                     case .transliteration:
-                        TextSettingRow(title: "Transliteration", detail: "How it sounds, in Latin letters",
+                        TextSettingRow(title: tr("aa.translit"), detail: tr("aa.translit_detail"),
                                        isOn: Binding(get: { appState.state.showTransliteration }, set: { appState.state.showTransliteration = $0 }))
                     case .english:
-                        TextSettingRow(title: "Meaning", detail: "The English translation",
+                        TextSettingRow(title: tr("aa.meaning"), detail: tr("aa.meaning_detail"),
                                        isOn: Binding(get: { appState.state.showMeaning }, set: { appState.state.showMeaning = $0 }))
                     }
                 }
@@ -334,8 +334,8 @@ struct ReadingView: View {
     private var rangeText: String {
         guard let surah, let first = verses.first?.id, let last = verses.last?.id else { return "" }
         return first == last
-            ? "Ayah \(first) of \(surah.totalVerses)"
-            : "Ayahs \(first)–\(last) of \(surah.totalVerses)"
+            ? tr("gate.range_one", first, surah.totalVerses)
+            : tr("gate.range", first, last, surah.totalVerses)
     }
 
     /// Counts this page as read, or only up to ayah `upTo`.
@@ -382,27 +382,27 @@ private struct HowFarSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("How far did you read?")
+            Text(tr("howfar.title"))
                 .font(.system(size: 22, weight: .bold))
                 .foregroundColor(DesignTokens.ink)
-            Text("We’ll count what you read and keep your place for next time.")
+            Text(tr("howfar.sub"))
                 .font(.system(size: 15))
                 .foregroundColor(DesignTokens.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
             HStack(spacing: 0) {
-                Text("Up to ayah")
+                Text(tr("howfar.up_to"))
                     .font(.system(size: 15))
                     .foregroundColor(DesignTokens.muted)
                 Spacer()
-                stepButton("minus", "One ayah less", enabled: upTo > first) { upTo -= 1 }
+                stepButton("minus", tr("howfar.less"), enabled: upTo > first) { upTo -= 1 }
                 Text("\(upTo)")
                     .font(.system(size: 22, weight: .bold))
                     .foregroundColor(DesignTokens.ink)
                     .monospacedDigit()
                     .frame(width: 56)
-                    .accessibilityLabel("Up to ayah \(upTo)")
-                stepButton("plus", "One ayah more", enabled: upTo < last) { upTo += 1 }
+                    .accessibilityLabel(tr("howfar.up_to_n", upTo))
+                stepButton("plus", tr("howfar.more"), enabled: upTo < last) { upTo += 1 }
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 12)
@@ -410,9 +410,9 @@ private struct HowFarSheet: View {
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(DesignTokens.paperLine, lineWidth: 1))
             .padding(.top, 20)
             HStack(spacing: 10) {
-                Button("Up to ayah \(upTo)") { save(upTo) }
+                Button(tr("howfar.up_to_n", upTo)) { save(upTo) }
                     .buttonStyle(SoftButtonStyle())
-                Button("All of it") { save(last) }
+                Button(tr("howfar.all")) { save(last) }
                     .buttonStyle(PrimaryButtonStyle())
             }
             .padding(.top, 20)
@@ -486,8 +486,7 @@ struct MushafThumbnail: View {
             .padding(3))
         .animation(.easeInOut(duration: 0.25), value: now)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Mushaf page \(page)")
-        .accessibilityHint("Shows the whole page")
+        .accessibilityLabel(tr("mushaf.thumb_desc", page))
     }
 
     private func color(_ line: Mushaf.Line) -> Color {
@@ -573,11 +572,11 @@ struct MushafPageSheet: View {
         let runs = makeRuns()
         VStack(spacing: 0) {
             HStack {
-                Text("Page \(current) · Juz \(Mushaf.juz(page: current))")
+                Text(tr("mushaf.page_juz", current, Mushaf.juz(page: current)))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(DesignTokens.ink)
                 Spacer()
-                Button("Done") { dismiss() }
+                Button(tr("common.done")) { dismiss() }
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(DesignTokens.accent)
             }
@@ -614,17 +613,17 @@ struct MushafPageSheet: View {
                     if sessionPages.count > 1 {
                         HStack(spacing: 10) {
                             if current > sessionPages.lowerBound {
-                                Button("Previous page") { shown = current - 1 }
+                                Button(tr("mushaf.prev")) { shown = current - 1 }
                                     .buttonStyle(SoftButtonStyle(height: 46))
                             }
                             if current < sessionPages.upperBound {
-                                Button("Next page · \(current + 1)") { shown = current + 1 }
+                                Button(tr("mushaf.next", current + 1)) { shown = current + 1 }
                                     .buttonStyle(PrimaryButtonStyle(height: 46))
                             }
                         }
                         .padding(.top, 4)
                     }
-                    Text("The verses you’re reading are marked. The rest of the page opens as you read on.")
+                    Text(tr("mushaf.sheet_note"))
                         .font(.system(size: 12))
                         .foregroundColor(DesignTokens.muted)
                         .multilineTextAlignment(.center)
@@ -696,7 +695,7 @@ struct GateHeader<Trailing: View>: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel("Close")
+            .accessibilityLabel(tr("common.close"))
             Text(title.uppercased())
                 .font(.system(size: 11, weight: .semibold))
                 .tracking(2)
@@ -917,7 +916,7 @@ struct VerseMark: View {
             .foregroundColor(DesignTokens.accent)
             .frame(width: 28, height: 28)
             .overlay(Circle().stroke(DesignTokens.accent.opacity(0.45), lineWidth: 1))
-            .accessibilityLabel("Ayah \(number)")
+            .accessibilityLabel(tr("gate.ayah_mark", number))
     }
 }
 
@@ -994,7 +993,7 @@ struct RecallView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            GateHeader(title: "Muraja’ah · \(surah?.name ?? "")", onClose: onClose) {
+            GateHeader(title: tr("recall.header", surah?.title ?? ""), onClose: onClose) {
                 Color.clear.frame(width: 44, height: 44)
             }
 
@@ -1032,11 +1031,11 @@ struct RecallView: View {
                 .padding(.bottom, 24)
             }
 
-            GateBottomBar(label: barLabel, detail: verse.map { "Ayah \($0.id) of \(surah?.totalVerses ?? 0)" } ?? "") {
+            GateBottomBar(label: barLabel, detail: verse.map { tr("gate.range_one", $0.id, surah?.totalVerses ?? 0) } ?? "") {
                 ReadingSessionProgress(length: appState.state.readingSessionLength, language: appState.state.language)
                 actions
                 if Features.appPausing {
-                    Text("Your app opens either way")
+                    Text(tr("recall.opens_anyway"))
                         .font(.system(size: 12))
                         .foregroundColor(DesignTokens.muted)
                 }
@@ -1047,24 +1046,24 @@ struct RecallView: View {
     }
 
     private var barLabel: String {
-        reviewed.isEmpty ? "Review" : (reviewed.count == 1 ? "1 ayah reviewed" : "\(reviewed.count) ayahs reviewed")
+        reviewed.isEmpty ? tr("recall.review") : trp("done.ayahs_reviewed", reviewed.count)
     }
 
     private var caption: String {
-        if marked { return "Noted. Review another ayah, or stop here." }
-        if revealed { return stage == 3 ? "Words you recalled are shown in green." : "Here’s the full verse." }
+        if marked { return tr("recall.noted") }
+        if revealed { return stage == 3 ? tr("recall.green") : tr("recall.full") }
         switch stage {
-        case 0: return "Read the whole verse, so it becomes familiar."
-        case 1: return "Some words are hidden. Fill them in as you read."
-        case 2: return "Just the first word. Recite the rest in your head."
-        default: return "Recall the whole verse, then check yourself."
+        case 0: return tr("recall.stage0")
+        case 1: return tr("recall.stage1")
+        case 2: return tr("recall.stage2")
+        default: return tr("recall.stage3")
         }
     }
 
     @ViewBuilder
     private func meaning(_ verse: Verse) -> some View {
         VStack(spacing: 14) {
-            Overline(text: stage == 3 && !revealed ? "Recall the verse that means" : "Meaning", color: DesignTokens.muted)
+            Overline(text: stage == 3 && !revealed ? tr("recall.means") : tr("recall.meaning"), color: DesignTokens.muted)
             if let translation = verse.translation {
                 TranslationText.make(translation)
                     .font(DesignTokens.serif(20))
@@ -1074,7 +1073,7 @@ struct RecallView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 FootnotesView(text: revealed || stage < 3 ? verse.footnotes : nil)
             } else {
-                Text("Ayah \(verse.id) of \(surah?.name ?? "")")
+                Text(tr("recall.ayah_of", verse.id, surah?.title ?? ""))
                     .font(DesignTokens.serif(20))
                     .foregroundColor(DesignTokens.inkSoft)
             }
@@ -1086,20 +1085,20 @@ struct RecallView: View {
         if marked {
             nextOrDone(recalled: nil)
         } else if stage == 3 && !revealed {
-            Button("Tap to check") { withAnimation { revealed = true } }
+            Button(tr("recall.tap_check")) { withAnimation { revealed = true } }
                 .buttonStyle(PrimaryButtonStyle())
         } else if stage == 3 && revealed {
             HStack(spacing: 10) {
-                Button("Review again soon") { mark(recalled: false) }
+                Button(tr("recall.again_soon")) { mark(recalled: false) }
                     .buttonStyle(SoftButtonStyle())
-                Button("I knew it") { mark(recalled: true) }
+                Button(tr("recall.knew")) { mark(recalled: true) }
                     .buttonStyle(PrimaryButtonStyle())
             }
         } else {
             VStack(spacing: 4) {
                 nextOrDone(recalled: !revealed)
                 if stage > 0 && !revealed {
-                    Button("Show the full verse") { withAnimation { revealed = true } }
+                    Button(tr("recall.show_full")) { withAnimation { revealed = true } }
                         .buttonStyle(TextButtonStyle())
                 }
             }
@@ -1111,19 +1110,19 @@ struct RecallView: View {
     private func nextOrDone(recalled: Bool?) -> some View {
         if let upcoming = upcomingVerse {
             HStack(spacing: 10) {
-                Button("Next ayah") {
+                Button(tr("recall.next")) {
                     if let recalled { record(recalled: recalled) }
                     show(upcoming)
                 }
                 .buttonStyle(SoftButtonStyle())
-                Button("Done") {
+                Button(tr("common.done")) {
                     if let recalled { record(recalled: recalled) }
                     end()
                 }
                 .buttonStyle(PrimaryButtonStyle())
             }
         } else {
-            Button("Done") {
+            Button(tr("common.done")) {
                 if let recalled { record(recalled: recalled) }
                 end()
             }
@@ -1168,20 +1167,20 @@ struct RecallView: View {
             .filter { $0.value.dueAt > Date() }
             .sorted { $0.value.dueAt < $1.value.dueAt }
             .prefix(2)
-            .map { "Ayah \($0.key) · \(RelativeDue.string(for: $0.value.dueAt))" }
+            .map { tr("done.ayah_due", $0.key, RelativeDue.string(for: $0.value.dueAt)) }
             .joined(separator: "\n")
         let headline: String
         if reviewed.count > 1 {
-            headline = "\(reviewed.count) ayahs reviewed"
+            headline = trp("done.ayahs_reviewed", reviewed.count)
         } else {
-            headline = last.recalled ? "Ayah \(last.id) reviewed" : "We’ll bring ayah \(last.id) back soon"
+            headline = last.recalled ? tr("done.ayah_reviewed", last.id) : tr("done.bring_back", last.id)
         }
         onFinish(DoneInfo(
             headline: headline,
-            chip: "\(strong) of \(surah.totalVerses) strong",
-            cardLabel: "Coming up next",
-            cardText: upcoming.isEmpty ? "Ayah \(last.id) · soon" : upcoming,
-            cardRef: "Spaced out so every verse stays fresh"
+            chip: tr("done.strong", strong, surah.totalVerses),
+            cardLabel: tr("done.coming_up"),
+            cardText: upcoming.isEmpty ? tr("done.ayah_soon", last.id) : upcoming,
+            cardRef: tr("done.spaced")
         ))
     }
 }
@@ -1231,8 +1230,8 @@ struct FadingVerse: View {
 
     private var accessibilityText: String {
         if revealed || stage == 0 { return words.joined(separator: " ") }
-        if stage == 2, let first = words.first { return "\(first), then recall the rest" }
-        return "Recall this verse"
+        if stage == 2, let first = words.first { return tr("recall.first_then", first) }
+        return tr("recall.this_verse")
     }
 }
 
@@ -1329,7 +1328,7 @@ struct DoneView: View {
                         .multilineTextAlignment(.center)
                 }
                 HStack(spacing: 10) {
-                    StreakPill(text: streakDays == 1 ? "1-day streak" : "\(streakDays)-day streak")
+                    StreakPill(text: trp("streak.days", streakDays))
                     InfoPill(text: info.chip)
                 }
             }
@@ -1360,11 +1359,11 @@ struct DoneView: View {
             .padding(.horizontal, 24)
             .padding(.bottom, 24)
 
-            Button("Done", action: onDone)
+            Button(tr("common.done"), action: onDone)
                 .buttonStyle(PrimaryButtonStyle())
                 .padding(.horizontal, 24)
             if Features.appPausing {
-                Text("Swipe back to your app whenever you’re ready")
+                Text(tr("done.swipe_back"))
                     .font(DesignTokens.caption)
                     .foregroundColor(DesignTokens.muted)
                     .padding(.top, 14)
@@ -1379,28 +1378,19 @@ struct DoneView: View {
 
 // MARK: - Helpers
 
+/// "1st", "1re", "1" in the app language.
 enum Ordinal {
-    static func string(_ n: Int) -> String {
-        let suffix: String
-        switch (n % 100, n % 10) {
-        case (11...13, _): suffix = "th"
-        case (_, 1): suffix = "st"
-        case (_, 2): suffix = "nd"
-        case (_, 3): suffix = "rd"
-        default: suffix = "th"
-        }
-        return "\(n)\(suffix)"
-    }
+    static func string(_ n: Int) -> String { L10n.ordinal(n) }
 }
 
 enum RelativeDue {
     static func string(for date: Date, now: Date = Date()) -> String {
         let cal = Calendar.current
         let minutes = Int(date.timeIntervalSince(now) / 60)
-        if minutes < 60 { return "in \(max(1, minutes)) min" }
-        if cal.isDateInToday(date) { return "later today" }
-        if cal.isDateInTomorrow(date) { return "tomorrow" }
+        if minutes < 60 { return tr("due.in_minutes", max(1, minutes)) }
+        if cal.isDateInToday(date) { return tr("due.later_today") }
+        if cal.isDateInTomorrow(date) { return tr("due.tomorrow") }
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: now), to: cal.startOfDay(for: date)).day ?? 2
-        return "in \(days) days"
+        return trp("due.in_days", days)
     }
 }

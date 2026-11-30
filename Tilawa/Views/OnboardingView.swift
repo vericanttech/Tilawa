@@ -28,7 +28,7 @@ struct OnboardingView: View {
         .animation(.easeInOut(duration: 0.25), value: step)
         .familyActivityPicker(isPresented: $showPicker, selection: $shield.selection)
         .alert("Screen Time isn’t available in the Simulator", isPresented: $simulatorAlert) {
-            Button("OK", role: .cancel) { }
+            Button(tr("common.ok"), role: .cancel) { }
         } message: {
             Text("Run Tilawa on an iPhone to choose apps. You can continue setup without them.")
         }
@@ -56,7 +56,7 @@ struct OnboardingView: View {
                     Text("اقرأ")
                         .font(DesignTokens.arabic(56))
                         .foregroundColor(DesignTokens.accent)
-                    Text("READ")
+                    Text(L10n.isRTL ? "" : tr("onb.read_caps"))
                         .font(.system(size: 12, weight: .semibold))
                         .tracking(2)
                         .foregroundColor(DesignTokens.onAccentTint)
@@ -73,27 +73,27 @@ struct OnboardingView: View {
             Spacer(minLength: 24)
 
             VStack(alignment: .leading, spacing: 12) {
-                Text("Turn the moments you’d scroll into time with the Quran.")
+                Text(tr("onb.hero"))
                     .font(.system(size: 30, weight: .bold))
                     .foregroundColor(DesignTokens.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("A gentle reminder every few hours: two or three verses, read in under a minute.")
+                Text(tr("onb.hero_sub"))
                     .font(DesignTokens.body)
                     .foregroundColor(DesignTokens.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             VStack(alignment: .leading, spacing: 12) {
-                reason("Get familiar with a surah you love")
-                reason("Keep what you’ve memorized fresh")
-                reason("Read the meaning, even without Arabic")
+                reason(tr("onb.point1"))
+                reason(tr("onb.point2"))
+                reason(tr("onb.point3"))
             }
             .padding(.top, 24)
             .padding(.bottom, 28)
 
-            Button("Get started") { step = 1 }
+            Button(tr("onb.get_started")) { step = 1 }
                 .buttonStyle(PrimaryButtonStyle())
-            Text("Setup takes about a minute")
+            Text(tr("onb.setup_time"))
                 .font(DesignTokens.caption)
                 .foregroundColor(DesignTokens.muted)
                 .frame(maxWidth: .infinity)
@@ -123,8 +123,8 @@ struct OnboardingView: View {
         stepScaffold(
             current: 1,
             back: { step = 0 },
-            title: "What brings you to Tilawa?",
-            subtitle: "This shapes what you read at each reminder. You can switch anytime.",
+            title: tr("onb.goal_title"),
+            subtitle: tr("onb.goal_sub"),
             continueAction: { step = 2 }
         ) {
             VStack(spacing: 12) {
@@ -182,8 +182,8 @@ struct OnboardingView: View {
         stepScaffold(
             current: 2,
             back: { step = 1 },
-            title: "How do you read the Quran?",
-            subtitle: "We’ll show that large at each pause. You can change it anytime with Aa.",
+            title: tr("onb.readin_title"),
+            subtitle: tr("onb.readin_sub"),
             continueAction: { step = 3 }
         ) {
             VStack(spacing: 12) {
@@ -200,9 +200,9 @@ struct OnboardingView: View {
         let sample = quran.surah(id: 1)?.verses.first
         let (title, detail): (String, String) = {
             switch option {
-            case .arabic: return ("I read Arabic", "The Arabic is shown large.")
-            case .transliteration: return ("I sound it out in Latin letters", "For when you can’t read the Arabic script yet.")
-            case .english: return ("I read for the meaning", "The English meaning is shown large.")
+            case .arabic: return (tr("onb.readin.arabic"), tr("onb.readin.arabic_detail"))
+            case .transliteration: return (tr("onb.readin.translit"), tr("onb.readin.translit_detail"))
+            case .english: return (tr("onb.readin.meaning"), tr("onb.readin.meaning_detail"))
             }
         }()
         return Button {
@@ -267,8 +267,8 @@ struct OnboardingView: View {
         stepScaffold(
             current: 3,
             back: { step = 2 },
-            title: "Which apps pull you in?",
-            subtitle: "Each time you open one, you’ll spend a few seconds with the Quran first. You can change them anytime.",
+            title: tr("onb.apps_title"),
+            subtitle: tr("onb.apps_sub"),
             continueAction: {
                 if shield.hasAppsToShield {
                     shield.applyShield()
@@ -294,7 +294,7 @@ struct OnboardingView: View {
                         HStack(spacing: 10) {
                             Image(systemName: "plus")
                                 .font(.system(size: 16, weight: .bold))
-                            Text(shield.hasAppsToShield ? "Add or remove apps" : "Choose apps")
+                            Text(shield.hasAppsToShield ? tr("onb.edit_apps") : tr("onb.choose_apps"))
                                 .font(.system(size: 16, weight: .semibold))
                             Spacer()
                         }
@@ -311,7 +311,7 @@ struct OnboardingView: View {
                     Image(systemName: "lock")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundColor(DesignTokens.accent)
-                    Text("Apps are chosen through Apple Screen Time. Tilawa never sees which apps you use or how long you use them.")
+                    Text(tr("onb.screen_time_note"))
                         .font(DesignTokens.caption)
                         .foregroundColor(DesignTokens.onAccentTint)
                         .fixedSize(horizontal: false, vertical: true)
@@ -356,9 +356,9 @@ struct OnboardingView: View {
         stepScaffold(
             current: 3,
             back: { step = 2 },
-            title: "When should we remind you?",
-            subtitle: "A gentle notification with your next few verses. Read them right away, or whenever you’re ready.",
-            continueTitle: "Turn on reminders",
+            title: tr("onb.remind_title"),
+            subtitle: tr("onb.remind_sub"),
+            continueTitle: tr("onb.remind_on"),
             continueAction: {
                 appState.state.remindersOn = true
                 Task {
@@ -370,7 +370,7 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 16) {
                 ReminderPreview(appState: appState)
                 ReminderOptions(appState: appState)
-                Button("Not now") {
+                Button(tr("common.not_now")) {
                     appState.state.remindersOn = false
                     step = 4
                 }
@@ -388,7 +388,7 @@ struct OnboardingView: View {
             back: { step = 3 },
             title: surahTitle,
             subtitle: surahSubtitle,
-            continueTitle: "Start",
+            continueTitle: tr("onb.start"),
             continueAction: { appState.completeOnboarding() }
         ) {
             VStack(alignment: .leading, spacing: 10) {
@@ -400,7 +400,7 @@ struct OnboardingView: View {
                 NavigationLink {
                     SurahLibraryView(appState: appState, showsTitle: true)
                 } label: {
-                    Text("Browse all 114 surahs")
+                    Text(tr("onb.browse_all"))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(DesignTokens.accent)
                         .frame(minHeight: 44)
@@ -420,17 +420,17 @@ struct OnboardingView: View {
 
     private var surahTitle: String {
         switch appState.state.goal {
-        case .familiar: return "Which surah do you want to know well?"
-        case .review: return "Which surah have you memorized?"
-        case .meaning: return "What would you like to read?"
+        case .familiar: return tr("onb.surah_title.familiar")
+        case .review: return tr("onb.surah_title.review")
+        case .meaning: return tr("onb.surah_title.meaning")
         }
     }
 
     private var surahSubtitle: String {
         switch appState.state.goal {
-        case .familiar: return "You’ll read it in small pieces, over and over, until it feels familiar."
-        case .review: return "Each time asks you to recall one verse. Verses you know well come back less often."
-        case .meaning: return "Each time continues where you left off, with the English meaning first."
+        case .familiar: return tr("onb.surah_sub.familiar")
+        case .review: return tr("onb.surah_sub.review")
+        case .meaning: return tr("onb.surah_sub.meaning")
         }
     }
 
@@ -441,10 +441,10 @@ struct OnboardingView: View {
         } label: {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(surah.name)
+                    Text(surah.title)
                         .font(.system(size: 16, weight: .bold))
                         .foregroundColor(DesignTokens.ink)
-                    Text(note.map { "\(surah.totalVerses) ayahs · \($0)" } ?? "\(surah.totalVerses) ayahs")
+                    Text([trp("count.verses", surah.totalVerses), note].compactMap { $0 }.joined(separator: " · "))
                         .font(DesignTokens.caption)
                         .foregroundColor(DesignTokens.muted)
                 }
@@ -472,14 +472,14 @@ struct OnboardingView: View {
         back: @escaping () -> Void,
         title: String,
         subtitle: String,
-        continueTitle: String = "Continue",
+        continueTitle: String = tr("common.continue"),
         continueAction: @escaping () -> Void,
         @ViewBuilder content: () -> Content
     ) -> some View {
         NavigationStack {
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
-                    CircleIconButton(systemName: "chevron.left", accessibilityLabel: "Back", action: back)
+                    CircleIconButton(systemName: "chevron.left", accessibilityLabel: tr("common.back"), action: back)
                     StepBars(current: current, total: Self.stepCount)
                 }
                 .padding(.horizontal, 24)
@@ -488,7 +488,7 @@ struct OnboardingView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 22) {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("Step \(current) of \(Self.stepCount)")
+                            Text(tr("onb.step", current, Self.stepCount))
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundColor(DesignTokens.accent)
                             Text(title)
@@ -523,12 +523,12 @@ struct SuggestedSurah: Identifiable {
     let id: Int
     let note: String?
 
-    static let starters: [SuggestedSurah] = [
-        SuggestedSurah(id: 1, note: "A gentle start"),
-        SuggestedSurah(id: 67, note: "Often read at night"),
+    static var starters: [SuggestedSurah] { [
+        SuggestedSurah(id: 1, note: tr("starter.gentle")),
+        SuggestedSurah(id: 67, note: tr("starter.night")),
         SuggestedSurah(id: 36, note: nil),
-        SuggestedSurah(id: 18, note: "Often read on Fridays")
-    ]
+        SuggestedSurah(id: 18, note: tr("starter.friday"))
+    ] }
 
     static let library: [Int] = [67, 1, 36, 18, 55, 56, 112, 113, 114]
 }

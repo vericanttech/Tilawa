@@ -63,12 +63,12 @@ struct SettingsView: View {
         } message: {
             Text(Localization.L("settings.reset_confirm_message", lang))
         }
-        .alert(Localization.L("settings.simulator_alert_title", lang), isPresented: $simulatorAlert) {
+        .alert(Localization.L("setup.simulator_alert_title", lang), isPresented: $simulatorAlert) {
             Button(role: .cancel) { } label: {
                 Text(Localization.L("common.ok", lang))
             }
         } message: {
-            Text(Localization.L("settings.simulator_alert_message", lang))
+            Text(Localization.L("setup.simulator_alert_message", lang))
         }
     }
 
@@ -173,13 +173,13 @@ struct SettingsView: View {
 
     private var remindersSection: some View {
         VStack(alignment: .leading, spacing: DesignTokens.spacingM) {
-            Text("Reminders")
+            Text(tr("settings.reminders"))
                 .font(sectionLabelFont)
                 .tracking(0.22)
                 .textCase(.uppercase)
                 .foregroundColor(DesignTokens.sectionLabel)
             VStack(spacing: 0) {
-                settingToggle("Reading reminders", "A few verses every few hours.",
+                settingToggle(tr("settings.reading_reminders"), tr("settings.reminders_detail"),
                               Binding(get: { appState.state.remindersOn }, set: { appState.state.remindersOn = $0 }))
                 if appState.state.remindersOn {
                     Rectangle().fill(DesignTokens.cardBorder).frame(height: 1)
@@ -196,7 +196,7 @@ struct SettingsView: View {
 
     private var wirdSection: some View {
         VStack(alignment: .leading, spacing: DesignTokens.spacingM) {
-            Text("My wird")
+            Text(tr("settings.wird"))
                 .font(sectionLabelFont)
                 .tracking(0.22)
                 .textCase(.uppercase)
@@ -229,7 +229,7 @@ struct SettingsView: View {
 
     private var goalRow: some View {
         VStack(alignment: .leading, spacing: DesignTokens.spacingM) {
-            Text("My goal")
+            Text(tr("settings.goal"))
                 .font(.system(size: 17))
                 .foregroundColor(DesignTokens.primaryText)
             ForEach(ReadingGoal.allCases) { goal in
@@ -271,7 +271,7 @@ struct SettingsView: View {
         let readIn = appState.state.readIn
         return VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Read in")
+                Text(tr("settings.read_in"))
                     .font(.system(size: 17))
                     .foregroundColor(DesignTokens.primaryText)
                 ReadInPicker(selection: Binding(get: { appState.state.readIn }, set: { appState.state.readIn = $0 }), long: true)
@@ -280,17 +280,17 @@ struct SettingsView: View {
             .padding(DesignTokens.spacingL)
             if readIn != .arabic {
                 Rectangle().fill(DesignTokens.cardBorder).frame(height: 1)
-                settingToggle("Show Arabic", "The verse in Arabic script, smaller.",
+                settingToggle(tr("settings.show_arabic"), tr("settings.show_arabic_detail"),
                               Binding(get: { appState.state.showArabic }, set: { appState.state.showArabic = $0 }))
             }
             if readIn != .transliteration {
                 Rectangle().fill(DesignTokens.cardBorder).frame(height: 1)
-                settingToggle("Show transliteration", "How it sounds, in Latin letters.",
+                settingToggle(tr("settings.show_translit"), tr("settings.show_translit_detail"),
                               Binding(get: { appState.state.showTransliteration }, set: { appState.state.showTransliteration = $0 }))
             }
             if readIn != .english {
                 Rectangle().fill(DesignTokens.cardBorder).frame(height: 1)
-                settingToggle("Show meaning", "The English translation.",
+                settingToggle(tr("settings.show_meaning"), tr("settings.show_meaning_detail"),
                               Binding(get: { appState.state.showMeaning }, set: { appState.state.showMeaning = $0 }))
             }
         }
@@ -305,7 +305,7 @@ struct SettingsView: View {
                     Text(Localization.L("settings.reading_preview", lang))
                         .font(.caption.weight(.semibold))
                     Spacer(minLength: 0)
-                    Text(surah.name)
+                    Text(surah.title)
                         .font(.caption)
                 }
                 .foregroundStyle(DesignTokens.muted)
@@ -337,7 +337,7 @@ struct SettingsView: View {
 
     private var lockScheduleSection: some View {
         VStack(alignment: .leading, spacing: DesignTokens.spacingM) {
-            Text("Lock schedule")
+            Text(tr("lock.title"))
                 .font(sectionLabelFont)
                 .tracking(0.22)
                 .textCase(.uppercase)
@@ -352,10 +352,10 @@ struct SettingsView: View {
                         .background(DesignTokens.gold.opacity(0.25))
                         .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusMd))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("After reading, lock again in")
+                        Text(tr("lock.after"))
                             .font(.system(size: 17))
                             .foregroundColor(DesignTokens.primaryText)
-                        Text("Tilawa will lock your guarded apps after this delay.")
+                        Text(tr("lock.detail"))
                             .font(Font.system(size: 13))
                             .foregroundColor(DesignTokens.secondaryText)
                     }
@@ -363,11 +363,11 @@ struct SettingsView: View {
                 }
 
                 Picker("", selection: $shield.nextSessionDelay) {
-                    Text("15 minutes").tag(ShieldService.NextSessionDelay.m15)
-                    Text("30 minutes").tag(ShieldService.NextSessionDelay.m30)
-                    Text("60 minutes").tag(ShieldService.NextSessionDelay.m60)
-                    Text("2 hours").tag(ShieldService.NextSessionDelay.h2)
-                    Text("None (don’t auto-lock)").tag(ShieldService.NextSessionDelay.none)
+                    Text(tr("lock.m15")).tag(ShieldService.NextSessionDelay.m15)
+                    Text(tr("lock.m30")).tag(ShieldService.NextSessionDelay.m30)
+                    Text(tr("lock.m60")).tag(ShieldService.NextSessionDelay.m60)
+                    Text(tr("lock.h2")).tag(ShieldService.NextSessionDelay.h2)
+                    Text(tr("lock.none")).tag(ShieldService.NextSessionDelay.none)
                 }
                 .pickerStyle(.segmented)
             }
@@ -717,9 +717,9 @@ extension Language {
 
     var displayName: String {
         switch self {
-        case .english: return "English"
-        case .french: return "French"
-        case .arabic: return "Arabic"
+        case .english: return tr("lang.english")
+        case .french: return tr("lang.french")
+        case .arabic: return tr("lang.arabic")
         }
     }
 

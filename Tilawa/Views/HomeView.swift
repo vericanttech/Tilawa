@@ -68,17 +68,17 @@ struct HomeView: View {
     private var header: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Assalamu alaikum")
+                Text(tr("today.greeting"))
                     .font(DesignTokens.callout)
                     .foregroundColor(DesignTokens.muted)
-                Text("Today")
+                Text(tr("tab.today"))
                     .font(DesignTokens.largeTitle)
                     .foregroundColor(DesignTokens.ink)
             }
             Spacer()
             if appState.state.streakDays > 0 {
                 StreakPill(text: "\(appState.state.streakDays)")
-                    .accessibilityLabel("\(appState.state.streakDays)-day streak")
+                    .accessibilityLabel(trp("streak.days", appState.state.streakDays))
             }
         }
     }
@@ -87,7 +87,7 @@ struct HomeView: View {
         HStack(spacing: 10) {
             Image(systemName: "lock.open")
                 .font(.system(size: 14, weight: .semibold))
-            Text("Apps open · locking in \(max(1, remainingSeconds / 60)) min")
+            Text(tr("today.apps_open", max(1, remainingSeconds / 60)))
                 .font(.system(size: 14, weight: .semibold))
             Spacer()
         }
@@ -105,7 +105,7 @@ struct HomeView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 6) {
                     Overline(text: goal.nowLabel)
-                    Text(surah.name)
+                    Text(surah.title)
                         .font(.system(size: 26, weight: .bold))
                         .foregroundColor(DesignTokens.ink)
                     Text(subtitle(surah))
@@ -115,7 +115,7 @@ struct HomeView: View {
                 }
                 Spacer(minLength: 12)
                 RingProgress(value: progress(surah))
-                    .accessibilityLabel("\(Int(progress(surah) * 100)) percent")
+                    .accessibilityLabel(tr("common.percent", Int(progress(surah) * 100)))
             }
 
             upNext(surah)
@@ -136,12 +136,12 @@ struct HomeView: View {
         switch s.goal {
         case .review:
             let strong = StatsService.shared.strongVerseCount(in: surah, state: s)
-            return "\(strong) of \(surah.totalVerses) verses strong"
+            return tr("today.review_line", strong, surah.totalVerses)
         case .familiar:
             let pass = s.timesThroughSurah + 1
-            return "\(Ordinal.string(pass)) time through · \(versesRead(surah)) of \(surah.totalVerses) verses"
+            return tr("today.familiar_line", L10n.ordinal(pass), versesRead(surah), surah.totalVerses)
         case .meaning:
-            return "\(versesRead(surah)) of \(surah.totalVerses) verses, with meaning"
+            return tr("today.meaning_line", versesRead(surah), surah.totalVerses)
         }
     }
 
@@ -164,22 +164,22 @@ struct HomeView: View {
         if s.goal == .review {
             let due = StatsService.shared.versesDueToday(in: surah, state: s).prefix(4)
             VStack(alignment: .leading, spacing: 10) {
-                Text(due.isEmpty ? "Up next" : "Due today")
+                Text(due.isEmpty ? tr("today.up_next") : tr("today.due_today"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(DesignTokens.muted)
                 HStack(spacing: 8) {
                     if due.isEmpty, let next = StatsService.shared.nextReviewVerse(in: surah, state: s) {
-                        InfoPill(text: "Ayah \(next.id)")
+                        InfoPill(text: tr("today.ayah", next.id))
                     } else {
                         ForEach(Array(due), id: \.id) { verse in
-                            InfoPill(text: "Ayah \(verse.id)")
+                            InfoPill(text: tr("today.ayah", verse.id))
                         }
                     }
                 }
             }
         } else if let verse = nextVerse(surah) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Up next · ayah \(verse.id)")
+                Text(tr("today.up_next_ayah", verse.id))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(DesignTokens.muted)
                 if s.readIn == .english, let translation = verse.translation {
@@ -217,17 +217,17 @@ struct HomeView: View {
 
     private var weekCard: some View {
         let days = StatsService.shared.history(days: 7, state: appState.state)
-        let cal = Calendar.current
+        let cal: Calendar = { var c = Calendar.current; c.locale = L10n.locale; return c }()
         let today = cal.startOfDay(for: Date())
         let symbols = cal.veryShortWeekdaySymbols
         let total = days.reduce(0, +)
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("This week")
+                Text(tr("week.title"))
                     .font(DesignTokens.headline)
                     .foregroundColor(DesignTokens.ink)
                 Spacer()
-                Text(total == 1 ? "1 verse" : "\(total) verses")
+                Text(trp("count.verses", total))
                     .font(DesignTokens.caption)
                     .foregroundColor(DesignTokens.muted)
             }
@@ -254,7 +254,7 @@ struct HomeView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(isToday ? "Today" : symbols[weekday]): \(days[i] > 0 ? "read" : "not yet")")
+                    .accessibilityLabel(tr("week.day_desc", isToday ? tr("week.today_short") : cal.weekdaySymbols[weekday], tr(days[i] > 0 ? "week.read" : "week.not_yet")))
                 }
             }
         }
@@ -267,17 +267,17 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Pause my apps")
+                    Text(tr("today.pause_apps"))
                         .font(DesignTokens.headline)
                         .foregroundColor(DesignTokens.ink)
                     Text(shield.hasAppsToShield
-                         ? "They open after a few verses."
-                         : "Choose apps to pause until you read.")
+                         ? tr("today.pause_hint")
+                         : tr("today.pause_choose_hint"))
                         .font(DesignTokens.caption)
                         .foregroundColor(DesignTokens.muted)
                 }
                 Spacer()
-                Button(shield.hasAppsToShield ? "Edit" : "Choose") { showingPicker = true }
+                Button(shield.hasAppsToShield ? tr("common.edit") : tr("common.choose")) { showingPicker = true }
                     .buttonStyle(TextButtonStyle())
             }
 
@@ -346,15 +346,15 @@ struct WirdCard: View {
     var body: some View {
         if items.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Overline(text: "My wird")
-                Text("Read Al-Kahf every Friday")
+                Overline(text: tr("wird.title"))
+                Text(tr("wird.promo"))
                     .font(.system(size: 20, weight: .bold))
                     .foregroundColor(DesignTokens.ink)
-                Text("Add the surahs you read regularly. On their day, your reminders go through them, a few verses at a time.")
+                Text(tr("wird.promo_sub"))
                     .font(.system(size: 14))
                     .foregroundColor(DesignTokens.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Set up my wird", action: onSetUp)
+                Button(tr("wird.set_up"), action: onSetUp)
                     .buttonStyle(SoftButtonStyle(height: 48))
                     .padding(.top, 8)
             }
@@ -363,9 +363,9 @@ struct WirdCard: View {
             let due = items.filter { $0.isAvailable(at: now) }
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Overline(text: due.isEmpty ? "My wird" : "Today’s wird")
+                    Overline(text: due.isEmpty ? tr("wird.title") : tr("gate.todays_wird"))
                     Spacer()
-                    Button("Edit", action: onSetUp)
+                    Button(tr("common.edit"), action: onSetUp)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(DesignTokens.accent)
                         .buttonStyle(.plain)
@@ -377,7 +377,7 @@ struct WirdCard: View {
                         if index > 0 { Rectangle().fill(DesignTokens.hairline).frame(height: 1) }
                         row(item)
                     }
-                    Text("Reminders today go through this first. Tap Keep reading to finish it in one sitting.")
+                    Text(tr("wird.first_hint"))
                         .font(.system(size: 12))
                         .foregroundColor(DesignTokens.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -390,11 +390,11 @@ struct WirdCard: View {
     private func nothingDue(_ items: [WirdItem]) -> some View {
         let next = items.compactMap { item in Wird.nextDueDay(item, from: now).map { (item, $0) } }.min { $0.1 < $1.1 }
         return VStack(alignment: .leading, spacing: 2) {
-            Text("Nothing due today")
+            Text(tr("wird.nothing_due"))
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundColor(DesignTokens.ink)
             if let next, let surah = quran.surah(id: next.0.surahId) {
-                Text("Next: \(surah.name) · \(dayName(next.1))")
+                Text(tr("wird.next", surah.title, dayName(next.1)))
                     .font(.system(size: 14))
                     .foregroundColor(DesignTokens.muted)
             }
@@ -410,14 +410,16 @@ struct WirdCard: View {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
-                        Text(surah.name)
+                        Text(surah.title)
                             .font(.system(size: 17, weight: .bold))
                             .foregroundColor(DesignTokens.ink)
-                        Text(surah.nameArabic)
-                            .font(DesignTokens.arabic(16))
-                            .foregroundColor(DesignTokens.muted)
+                        if !L10n.isRTL {
+                            Text(surah.nameArabic)
+                                .font(DesignTokens.arabic(16))
+                                .foregroundColor(DesignTokens.muted)
+                        }
                     }
-                    Text(done ? "Done for today · \(surah.totalVerses) verses" : "\(upTo) of \(surah.totalVerses) verses")
+                    Text(done ? tr("wird.done_today", trp("count.verses", surah.totalVerses)) : tr("wird.progress", upTo, trp("count.verses", surah.totalVerses)))
                         .font(.system(size: 13))
                         .foregroundColor(DesignTokens.muted)
                     LineProgress(value: Double(upTo) / Double(max(1, surah.totalVerses)))
@@ -428,10 +430,10 @@ struct WirdCard: View {
                         .foregroundColor(.white)
                         .frame(width: 40, height: 40)
                         .background(Circle().fill(DesignTokens.accent))
-                        .accessibilityLabel("Done")
+                        .accessibilityLabel(tr("common.done"))
                 } else {
                     let canOpen = !Features.appPausing || shield.canStartNewGate || !shield.hasAppsToShield
-                    Button(upTo == 0 ? "Read" : "Continue") {
+                    Button(upTo == 0 ? tr("wird.read") : tr("wird.continue")) {
                         appState.gateWird = .item(item.id)
                         shield.userRequestedReadingGate = true
                         shield.skipGateAfterAddingApps = false
@@ -452,7 +454,7 @@ struct WirdCard: View {
     private func dayName(_ date: Date) -> String {
         let cal = Calendar.current
         let today = cal.startOfDay(for: now)
-        if cal.dateComponents([.day], from: today, to: date).day == 1 { return "tomorrow" }
+        if cal.dateComponents([.day], from: today, to: date).day == 1 { return tr("due.tomorrow") }
         return WirdItem.dayName(WirdItem.weekday(of: date))
     }
 }
@@ -471,12 +473,13 @@ struct WirdSettingsList: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(state.wird.enumerated()), id: \.element.id) { index, item in
                     let surah = quran.surah(id: item.surahId)
-                    let locked = !state.isPro && index >= Wird.freeLimit
+                    // Tilawa Plus is off for now, so nothing is locked: was `!state.isPro && index >= Wird.freeLimit`.
+                    let locked = false
                     if index > 0 { Rectangle().fill(DesignTokens.cardBorder).frame(height: 1) }
                     Button { onEdit(item) } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(surah?.name ?? "")
+                                Text(surah?.title ?? "")
                                     .font(.system(size: 16))
                                     .foregroundColor(locked ? DesignTokens.muted : DesignTokens.ink)
                                 Text(locked ? "\(item.scheduleLabel) · needs Tilawa Plus" : item.fullLabel)
@@ -498,7 +501,7 @@ struct WirdSettingsList: View {
                     HStack(spacing: 10) {
                         Image(systemName: "plus")
                             .font(.system(size: 16, weight: .semibold))
-                        Text("Add to my wird")
+                        Text(tr("wird.add"))
                             .font(.system(size: 16, weight: .semibold))
                         Spacer()
                         if !Wird.canAdd(state) { PlusBadge() }
@@ -509,7 +512,7 @@ struct WirdSettingsList: View {
                 }
                 .buttonStyle(.plain)
                 if state.wird.count > 1 {
-                    Text("On a day with more than one, they’re read in this order. Open one to move it.")
+                    Text(tr("wird.order_hint"))
                         .font(.system(size: 12))
                         .foregroundColor(DesignTokens.muted)
                         .padding(.horizontal, DesignTokens.spacingL)
@@ -519,18 +522,19 @@ struct WirdSettingsList: View {
             .background(DesignTokens.cardBackground)
             .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusLg))
 
-            #if DEBUG
-            // Purchases aren't built yet: lets us try Plus on test builds only.
-            Toggle(isOn: Binding(get: { appState.state.isPro }, set: { appState.state.isPro = $0 })) {
-                Text("Tilawa Plus (test builds only)")
-                    .font(.system(size: 14))
-                    .foregroundColor(DesignTokens.ink)
-            }
-            .tint(DesignTokens.accent)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(DesignTokens.streakTint))
-            #endif
+            // Tilawa Plus is off for now (see Wird.canAdd). Its test-build switch, for when it comes back:
+            // #if DEBUG
+            // // Purchases aren't built yet: lets us try Plus on test builds only.
+            // Toggle(isOn: Binding(get: { appState.state.isPro }, set: { appState.state.isPro = $0 })) {
+            //     Text("Tilawa Plus (test builds only)")
+            //         .font(.system(size: 14))
+            //         .foregroundColor(DesignTokens.ink)
+            // }
+            // .tint(DesignTokens.accent)
+            // .padding(.horizontal, 16)
+            // .padding(.vertical, 10)
+            // .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(DesignTokens.streakTint))
+            // #endif
         }
     }
 }
@@ -615,10 +619,10 @@ struct WirdEditorSheet: View {
     private var presets: some View {
         let taken = Set(appState.state.wird.map(\.surahId))
         return VStack(alignment: .leading, spacing: 10) {
-            Text("Add to my wird")
+            Text(tr("wird.add"))
                 .font(.system(size: 22, weight: .bold))
                 .foregroundColor(DesignTokens.ink)
-            Text("Reminders go through it on its days.")
+            Text(tr("wird.add_sub"))
                 .font(.system(size: 14))
                 .foregroundColor(DesignTokens.muted)
                 .padding(.bottom, 4)
@@ -639,7 +643,7 @@ struct WirdEditorSheet: View {
                                 Text(preset.note)
                                     .font(.system(size: 16, weight: .semibold))
                                     .foregroundColor(DesignTokens.ink)
-                                Text("\(surah.totalVerses) verses")
+                                Text(trp("count.verses", surah.totalVerses))
                                     .font(.system(size: 13))
                                     .foregroundColor(DesignTokens.muted)
                             }
@@ -656,7 +660,7 @@ struct WirdEditorSheet: View {
                     .buttonStyle(.plain)
                 }
             }
-            Button("Choose another surah") { step = .surahs }
+            Button(tr("wird.choose_another")) { step = .surahs }
                 .buttonStyle(TextButtonStyle())
         }
     }
@@ -667,10 +671,10 @@ struct WirdEditorSheet: View {
             $0.name.localizedCaseInsensitiveContains(q) || String($0.id) == q || $0.nameArabic.contains(q)
         }
         return VStack(alignment: .leading, spacing: 8) {
-            back("Choose a surah") { step = .presets }
+            back(tr("wird.choose_surah")) { step = .presets }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundColor(DesignTokens.muted)
-                TextField("Search surahs", text: $query)
+                TextField(tr("wird.search"), text: $query)
                     .textInputAutocapitalization(.never)
                     .disableAutocorrection(true)
             }
@@ -693,7 +697,7 @@ struct WirdEditorSheet: View {
                                     Text(surah.name)
                                         .font(.system(size: 16))
                                         .foregroundColor(DesignTokens.ink)
-                                    Text("\(surah.totalVerses) verses")
+                                    Text(trp("count.verses", surah.totalVerses))
                                         .font(.system(size: 12))
                                         .foregroundColor(DesignTokens.muted)
                                 }
@@ -718,67 +722,67 @@ struct WirdEditorSheet: View {
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 14) {
                 if editing == nil {
-                    back(surah?.name ?? "") { step = fromPreset ? .presets : .surahs }
+                    back(surah?.title ?? "") { step = fromPreset ? .presets : .surahs }
                 } else {
-                    Text(surah?.name ?? "")
+                    Text(surah?.title ?? "")
                         .font(.system(size: 22, weight: .bold))
                         .foregroundColor(DesignTokens.ink)
                 }
-                Text("When do you read it?")
+                Text(tr("wird.when"))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(DesignTokens.ink)
-                TilawaSegmented(options: [(true, "On certain days"), (false, "Every few days")], selection: $byWeekday)
+                TilawaSegmented(options: [(true, tr("wird.certain_days")), (false, tr("wird.every_few"))], selection: $byWeekday)
                 if byWeekday {
                     weekdayPicker
-                    Text(weekdays.count == 7 ? "Every day" : WirdItem(id: 0, surahId: 0, weekdays: weekdays).scheduleLabel)
+                    Text(weekdays.count == 7 ? tr("schedule.every_day") : WirdItem(id: 0, surahId: 0, weekdays: weekdays).scheduleLabel)
                         .font(.system(size: 13))
                         .foregroundColor(DesignTokens.muted)
                 } else {
                     HStack(spacing: 12) {
-                        Text("Every").font(.system(size: 16)).foregroundColor(DesignTokens.ink)
-                        stepper("minus", "Fewer days") { everyDays = max(1, everyDays - 1) }
+                        Text(tr("wird.every")).font(.system(size: 16)).foregroundColor(DesignTokens.ink)
+                        stepper("minus", tr("wird.fewer_days")) { everyDays = max(1, everyDays - 1) }
                         Text("\(everyDays)")
                             .font(.system(size: 20, weight: .bold))
                             .foregroundColor(DesignTokens.ink)
                             .frame(width: 44)
-                        stepper("plus", "More days") { everyDays = min(14, everyDays + 1) }
+                        stepper("plus", tr("wird.more_days")) { everyDays = min(14, everyDays + 1) }
                         Text(everyDays == 1 ? "day" : "days").font(.system(size: 16)).foregroundColor(DesignTokens.ink)
                     }
-                    Text("Starting today.")
+                    Text(tr("wird.starting_today"))
                         .font(.system(size: 13))
                         .foregroundColor(DesignTokens.muted)
                 }
-                Text("Remind me")
+                Text(tr("wird.remind_me"))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(DesignTokens.ink)
                     .padding(.top, 6)
-                TilawaSegmented(options: [(true, "At a set time"), (false, "With my reminders")], selection: $atTime)
+                TilawaSegmented(options: [(true, tr("wird.at_time")), (false, tr("wird.with_reminders"))], selection: $atTime)
                 if atTime {
                     HStack {
-                        Text("At").font(.system(size: 16)).foregroundColor(DesignTokens.ink)
-                        DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
+                        Text(tr("wird.at")).font(.system(size: 16)).foregroundColor(DesignTokens.ink)
+                        DatePicker(tr("wird.time"), selection: $time, displayedComponents: .hourAndMinute)
                             .labelsHidden()
                             .tint(DesignTokens.accent)
                         Spacer()
                     }
-                    Text("This wird appears on Today and sends a reminder at the time you choose.")
+                    Text(tr("wird.at_time_hint"))
                         .font(.system(size: 13))
                         .foregroundColor(DesignTokens.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    Text("Your regular reminders go through it on its days.")
+                    Text(tr("wird.with_hint"))
                         .font(.system(size: 13))
                         .foregroundColor(DesignTokens.muted)
                 }
-                Button(editing == nil ? "Add to my wird" : "Save") { save() }
+                Button(editing == nil ? tr("wird.add") : tr("common.save")) { save() }
                     .buttonStyle(PrimaryButtonStyle(enabled: valid))
                     .disabled(!valid)
                 if let editing {
                     if appState.state.wird.count > 1 {
                         HStack(spacing: 10) {
-                            Button("Read earlier") { appState.moveWird(id: editing.id, by: -1) }
+                            Button(tr("wird.earlier")) { appState.moveWird(id: editing.id, by: -1) }
                                 .buttonStyle(SoftButtonStyle(height: 48))
-                            Button("Read later") { appState.moveWird(id: editing.id, by: 1) }
+                            Button(tr("wird.later")) { appState.moveWird(id: editing.id, by: 1) }
                                 .buttonStyle(SoftButtonStyle(height: 48))
                         }
                     }
@@ -786,7 +790,7 @@ struct WirdEditorSheet: View {
                         appState.removeWird(id: editing.id)
                         dismiss()
                     } label: {
-                        Text("Remove from my wird")
+                        Text(tr("wird.remove"))
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundColor(DesignTokens.danger)
                             .frame(maxWidth: .infinity)
@@ -815,7 +819,7 @@ struct WirdEditorSheet: View {
                 .buttonStyle(PrimaryButtonStyle(enabled: false))
                 .disabled(true)
                 .padding(.top, 4)
-            Button("Not now") { dismiss() }
+            Button(tr("common.not_now")) { dismiss() }
                 .buttonStyle(TextButtonStyle())
                 .frame(maxWidth: .infinity)
         }
@@ -847,7 +851,7 @@ struct WirdEditorSheet: View {
 
     private func back(_ title: String, action: @escaping () -> Void) -> some View {
         HStack(spacing: 12) {
-            CircleIconButton(systemName: "chevron.left", accessibilityLabel: "Back", background: DesignTokens.surfaceMuted, action: action)
+            CircleIconButton(systemName: "chevron.left", accessibilityLabel: tr("common.back"), background: DesignTokens.surfaceMuted, action: action)
             Text(title)
                 .font(.system(size: 20, weight: .bold))
                 .foregroundColor(DesignTokens.ink)
@@ -897,16 +901,23 @@ struct WirdEditorSheet: View {
 /// "8 AM", "Noon", "Midnight".
 func hourLabel(_ hour: Int) -> String {
     switch hour {
-    case 0, 24: return "Midnight"
-    case 12: return "Noon"
-    default: return "\(hour % 12 == 0 ? 12 : hour % 12) \(hour < 12 ? "AM" : "PM")"
+    case 0, 24: return tr("time.midnight")
+    case 12: return tr("time.noon")
+    default:
+        if L10n.language == .french { return "\(hour) h" }
+        var parts = DateComponents()
+        parts.hour = hour
+        guard let date = Calendar.current.date(from: parts) else { return "\(hour)" }
+        let f = DateFormatter()
+        f.locale = L10n.locale
+        f.setLocalizedDateFormatFromTemplate("j")
+        return f.string(from: date)
     }
 }
 
 /// "Every 2 hours · 8 AM – 10 PM".
 func reminderSummary(_ state: AppState) -> String {
-    let every = state.remindEveryHours == 1 ? "Every hour" : "Every \(state.remindEveryHours) hours"
-    return "\(every) · \(hourLabel(state.remindFrom)) – \(hourLabel(state.remindUntil))"
+    tr("remind.summary", trp("remind.every_hours", state.remindEveryHours), hourLabel(state.remindFrom), hourLabel(state.remindUntil))
 }
 
 /// Today: when the next reminder comes, or a way to turn them on.
@@ -919,10 +930,10 @@ struct ReminderCard: View {
         VStack(alignment: .leading, spacing: 8) {
             Toggle(isOn: Binding(get: { appState.state.remindersOn }, set: { appState.state.remindersOn = $0 })) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Reminders")
+                    Text(tr("remind.title"))
                         .font(DesignTokens.headline)
                         .foregroundColor(DesignTokens.ink)
-                    Text(state.remindersOn ? reminderSummary(state) : "Off · a few verses every few hours")
+                    Text(state.remindersOn ? reminderSummary(state) : tr("remind.off_summary"))
                         .font(DesignTokens.caption)
                         .foregroundColor(DesignTokens.muted)
                 }
@@ -950,11 +961,11 @@ struct ReminderCard: View {
     }
 
     private func nextLabel(_ date: Date) -> String {
-        let clock = date.formatted(date: .omitted, time: .shortened)
+        let clock = date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))
         let cal = Calendar.current
-        if cal.isDateInToday(date) { return "Next at \(clock)" }
-        if cal.isDateInTomorrow(date) { return "Next tomorrow at \(clock)" }
-        return "Next \(date.formatted(.dateTime.weekday(.wide))) at \(clock)"
+        if cal.isDateInToday(date) { return tr("remind.next_at", clock) }
+        if cal.isDateInTomorrow(date) { return tr("remind.next_tomorrow", clock) }
+        return tr("remind.next_day", date.formatted(Date.FormatStyle().weekday(.wide).locale(L10n.locale)), clock)
     }
 }
 
@@ -967,7 +978,7 @@ struct NotificationsBlocked: View {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "bell.slash")
                     .foregroundColor(DesignTokens.streak)
-                Text("Notifications are off for Tilawa, so reminders can’t reach you. Tap to allow them in Settings.")
+                Text(tr("remind.notifs_off_ios"))
                     .font(.system(size: 13))
                     .foregroundColor(DesignTokens.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -988,24 +999,24 @@ struct ReminderOptions: View {
     var body: some View {
         let state = appState.state
         VStack(alignment: .leading, spacing: 12) {
-            Text("How often")
+            Text(tr("remind.how_often"))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundColor(DesignTokens.ink)
             TilawaSegmented(
-                options: [(1, "1 hour"), (2, "2 hours"), (3, "3 hours"), (4, "4 hours")],
+                options: [1, 2, 3, 4].map { ($0, trp("remind.hours", $0)) },
                 selection: Binding(get: { appState.state.remindEveryHours }, set: { appState.state.remindEveryHours = $0 })
             )
-            Text("Between")
+            Text(tr("remind.between"))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundColor(DesignTokens.ink)
                 .padding(.top, 4)
-            hourStepper("From", state.remindFrom,
+            hourStepper(tr("remind.from"), state.remindFrom,
                         down: { appState.state.remindFrom = max(0, state.remindFrom - 1) },
                         up: { appState.state.remindFrom = min(state.remindUntil - 1, state.remindFrom + 1) })
-            hourStepper("Until", state.remindUntil,
+            hourStepper(tr("remind.until"), state.remindUntil,
                         down: { appState.state.remindUntil = max(state.remindFrom + 1, state.remindUntil - 1) },
                         up: { appState.state.remindUntil = min(24, state.remindUntil + 1) })
-            Text("Quiet the rest of the time. Reading in the app moves the next reminder later.")
+            Text(tr("remind.quiet"))
                 .font(.system(size: 13))
                 .foregroundColor(DesignTokens.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1018,12 +1029,12 @@ struct ReminderOptions: View {
                 .font(.system(size: 15))
                 .foregroundColor(DesignTokens.muted)
             Spacer()
-            roundStep("minus", "Earlier", down)
+            roundStep("minus", tr("remind.earlier"), down)
             Text(hourLabel(hour))
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundColor(DesignTokens.ink)
                 .frame(width: 92)
-            roundStep("plus", "Later", up)
+            roundStep("plus", tr("remind.later"), up)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
@@ -1062,16 +1073,16 @@ struct ReminderPreview: View {
                         .fill(DesignTokens.accent)
                         .frame(width: 20, height: 20)
                         .overlay(Text("ا").font(DesignTokens.arabic(12)).foregroundColor(.white))
-                    Text("TILAWA · now")
+                    Text(tr("remind.preview_app").trimmingCharacters(in: .whitespaces))
                         .font(.system(size: 12))
                         .foregroundColor(DesignTokens.muted)
                 }
-                Text(review ? "Quick muraja’ah · \(surah.name)" : "A few verses of \(surah.name)")
+                Text(review ? tr("notif.quick_review", surah.title) : tr("notif.few_verses", surah.title))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(DesignTokens.ink)
                 Group {
                     if review {
-                        Text("Can you recall the next ayah? About 15 seconds.")
+                        Text(tr("remind.preview_recall"))
                     } else {
                         switch state.readIn {
                         case .arabic:
@@ -1092,7 +1103,7 @@ struct ReminderPreview: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(DesignTokens.surface))
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Example reminder")
+            .accessibilityLabel(tr("remind.example"))
         }
     }
 }

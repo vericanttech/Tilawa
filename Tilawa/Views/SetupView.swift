@@ -40,7 +40,7 @@ struct SurahLibraryView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
                 if showsTitle {
-                    Text("Surahs")
+                    Text(tr("tab.surahs"))
                         .font(DesignTokens.largeTitle)
                         .foregroundColor(DesignTokens.ink)
                 }
@@ -49,9 +49,9 @@ struct SurahLibraryView: View {
 
                 if searchText.isEmpty {
                     HStack(spacing: 8) {
-                        chip("Suggested", .suggested)
-                        chip("Short", .short)
-                        chip("All 114", .all)
+                        chip(tr("library.suggested"), .suggested)
+                        chip(tr("library.short"), .short)
+                        chip(tr("library.all114"), .all)
                     }
                 }
 
@@ -67,7 +67,7 @@ struct SurahLibraryView: View {
                 .background(RoundedRectangle(cornerRadius: DesignTokens.radiusCard, style: .continuous).fill(DesignTokens.surface))
 
                 if surahs.isEmpty {
-                    Text("No surah matches “\(searchText)”.")
+                    Text(tr("library.no_match", searchText))
                         .font(DesignTokens.callout)
                         .foregroundColor(DesignTokens.muted)
                         .frame(maxWidth: .infinity)
@@ -85,7 +85,7 @@ struct SurahLibraryView: View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
                 .foregroundColor(DesignTokens.muted)
-            TextField("Search by name or number", text: $searchText)
+            TextField(tr("library.search"), text: $searchText)
                 .font(DesignTokens.body)
                 .foregroundColor(DesignTokens.ink)
                 .tint(DesignTokens.accent)
@@ -94,7 +94,7 @@ struct SurahLibraryView: View {
                 Button { searchText = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundColor(DesignTokens.muted)
                 }
-                .accessibilityLabel("Clear search")
+                .accessibilityLabel(tr("library.clear"))
             }
         }
         .padding(.horizontal, 14)
@@ -133,7 +133,7 @@ struct SurahLibraryView: View {
                     Text(surah.name)
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundColor(DesignTokens.ink)
-                    Text("\(surah.totalVerses) verses · \(surah.type.capitalized)\(selected ? " · Current" : "")")
+                    Text(tr("library.meta", trp("count.verses", surah.totalVerses), tr(surah.type.lowercased() == "medinan" ? "surah.medinan" : "surah.meccan"), selected ? tr("library.current") : ""))
                         .font(DesignTokens.caption)
                         .foregroundColor(selected ? DesignTokens.accent : DesignTokens.muted)
                 }

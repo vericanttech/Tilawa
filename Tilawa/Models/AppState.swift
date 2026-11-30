@@ -36,9 +36,9 @@ enum ReadingGoal: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .familiar: return "Get familiar"
-        case .review: return "Muraja’ah"
-        case .meaning: return "Read with meaning"
+        case .familiar: return tr("goal.familiar.title")
+        case .review: return tr("goal.review.title")
+        case .meaning: return tr("goal.meaning.title")
         }
     }
 
@@ -48,9 +48,9 @@ enum ReadingGoal: String, Codable, CaseIterable, Identifiable {
 
     var summary: String {
         switch self {
-        case .familiar: return "Read one surah again and again, until it feels like yours."
-        case .review: return "You’ve memorized it. Keep it fresh with verses that fade so you recall them."
-        case .meaning: return "English first, with the Arabic underneath. No Arabic reading needed."
+        case .familiar: return tr("goal.familiar.summary")
+        case .review: return tr("goal.review.summary")
+        case .meaning: return tr("goal.meaning.summary")
         }
     }
 
@@ -65,13 +65,13 @@ enum ReadingGoal: String, Codable, CaseIterable, Identifiable {
     /// Label shown above the current surah on Today.
     var nowLabel: String {
         switch self {
-        case .familiar: return "Getting familiar"
-        case .review: return "Muraja’ah"
-        case .meaning: return "Reading with meaning"
+        case .familiar: return tr("goal.familiar.now")
+        case .review: return tr("goal.review.now")
+        case .meaning: return tr("goal.meaning.now")
         }
     }
 
-    var actionTitle: String { self == .review ? "Review now" : "Read now" }
+    var actionTitle: String { tr(self == .review ? "action.review_now" : "action.read_now") }
 }
 
 /// Which text a person reads: it's shown large, the others smaller underneath.
@@ -87,14 +87,14 @@ enum ReadIn: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .arabic: return "Arabic"
-        case .transliteration: return "Transliteration"
-        case .english: return "English"
+        case .arabic: return tr("readin.arabic")
+        case .transliteration: return tr("readin.translit")
+        case .english: return tr("readin.english")
         }
     }
 
     /// Fits a three-way picker in a small card.
-    var shortLabel: String { self == .transliteration ? "Latin" : label }
+    var shortLabel: String { self == .transliteration ? tr("readin.translit.short") : label }
 }
 
 /// Memory state of one verse in muraja'ah mode (a simple Leitner box).
@@ -127,6 +127,7 @@ struct WirdItem: Codable, Equatable, Identifiable {
         parts.minute = minutes % 60
         let date = Calendar.current.date(from: parts) ?? Date()
         let f = DateFormatter()
+        f.locale = L10n.locale
         f.dateStyle = .none
         f.timeStyle = .short
         return f.string(from: date)
@@ -134,7 +135,7 @@ struct WirdItem: Codable, Equatable, Identifiable {
 
     /// "Every Friday · 9:00 AM".
     var fullLabel: String {
-        remindAt.map { "\(scheduleLabel) · \(Self.timeLabel($0))" } ?? scheduleLabel
+        remindAt.map { tr("schedule.with_time", scheduleLabel, Self.timeLabel($0)) } ?? scheduleLabel
     }
 
     /// Monday-first weekday number (1…7) of a date.
@@ -169,20 +170,24 @@ struct WirdItem: Codable, Equatable, Identifiable {
 
     static func dayName(_ weekday: Int) -> String {
         // Calendar symbols start on Sunday.
-        Calendar(identifier: .gregorian).weekdaySymbols[weekday % 7]
+        var cal = Calendar(identifier: .gregorian)
+        cal.locale = L10n.locale
+        return cal.weekdaySymbols[weekday % 7]
     }
 
     /// "Every Friday", "Every day", "Mon and Thu", "Every 2 days".
     var scheduleLabel: String {
-        if everyDays > 0 { return everyDays == 1 ? "Every day" : "Every \(everyDays) days" }
-        if weekdays.count == 7 { return "Every day" }
+        if everyDays > 0 { return trp("schedule.every_n_days", everyDays) }
+        if weekdays.count == 7 { return tr("schedule.every_day") }
         let names = weekdays.sorted().map { Self.dayName($0) }
         switch names.count {
-        case 0: return "No days chosen"
-        case 1: return "Every \(names[0])"
+        case 0: return tr("schedule.no_days")
+        case 1: return tr("schedule.every_weekday", names[0])
         default:
-            let short = names.map { String($0.prefix(3)) }
-            return short.dropLast().joined(separator: ", ") + " and " + short.last!
+            var cal = Calendar(identifier: .gregorian)
+            cal.locale = L10n.locale
+            let short = weekdays.sorted().map { cal.shortWeekdaySymbols[$0 % 7] }
+            return short.dropLast().joined(separator: ", ") + tr("schedule.and") + short.last!
         }
     }
 }
