@@ -1,5 +1,10 @@
 package com.tilawa.app.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
@@ -226,9 +231,37 @@ private fun ReadingScreen(vm: MainViewModel) {
 
     BackHandler { if (canClose) vm.dismissGate() }
 
-    fun recordCurrent() {
-        vm.recordSegment(current)?.let { finished += it }
-        read += current
+    // Whether the end of this page has been on screen. Done before that asks how far they read, so only
+    // what was read is counted (they may have read on the Mushaf page, or stopped partway).
+    var reachedEnd by remember(current) { mutableStateOf(false) }
+    LaunchedEffect(current) {
+        snapshotFlow { scroll.maxValue == 0 || scroll.value >= scroll.maxValue - with(density) { 24.dp.toPx() } }
+            .collect { if (it) reachedEnd = true }
+    }
+    var askingHowFar by remember(current) { mutableStateOf(false) }
+
+    fun recordCurrent(upTo: Int? = null) {
+        val segment = if (upTo == null) current else current.copy(verses = current.verses.filter { it.id <= upTo })
+        if (segment.verses.isEmpty()) return
+        vm.recordSegment(segment)?.let { finished += it }
+        read += segment
+    }
+
+    fun done() {
+        if (!reachedEnd && verses.size > 1) askingHowFar = true
+        else { recordCurrent(); vm.finishSession(read.toList(), finished.toList()) }
+    }
+
+    if (askingHowFar) {
+        HowFarSheet(
+            verses = verses.map { it.id },
+            start = topVerse ?: verses.first().id,
+            dismiss = { askingHowFar = false },
+        ) { upTo ->
+            askingHowFar = false
+            recordCurrent(upTo)
+            vm.finishSession(read.toList(), finished.toList())
+        }
     }
 
     val range = when {
@@ -321,16 +354,63 @@ private fun ReadingScreen(vm: MainViewModel) {
                         page = vm.nextSegment(current)
                     }
                     Box(Modifier.weight(1f)) {
-                        PrimaryButton("Done") { recordCurrent(); vm.finishSession(read.toList(), finished.toList()) }
+                        PrimaryButton("Done") { done() }
                     }
                 }
-                else -> PrimaryButton(if (read.isEmpty()) "Done reading" else "Done") {
-                    recordCurrent()
-                    vm.finishSession(read.toList(), finished.toList())
-                }
+                else -> PrimaryButton(if (read.isEmpty()) "Done reading" else "Done") { done() }
             }
         }
     }
+}
+
+/**
+ * Done before the end of the page: how far they read, so the record and their place match. Starts at the
+ * verse they were on; "All of it" is there for anyone who read the rest on the Mushaf page.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HowFarSheet(verses: List<Int>, start: Int, dismiss: () -> Unit, save: (Int) -> Unit) {
+    var upTo by remember { mutableIntStateOf(start.coerceIn(verses.first(), verses.last())) }
+    ModalBottomSheet(
+        onDismissRequest = dismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = T.Paper,
+        contentColor = T.Ink,
+    ) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 20.dp)) {
+            Text("How far did you read?", color = T.Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text("We’ll count what you read and keep your place for next time.", color = T.Muted, fontSize = 15.sp, lineHeight = 21.sp)
+            Spacer(Modifier.height(20.dp))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(T.Surface)
+                    .border(1.dp, T.PaperLine, RoundedCornerShape(18.dp)).padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Up to ayah", color = T.Muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                StepButton("−", "One ayah less", upTo > verses.first()) { upTo -= 1 }
+                Text(
+                    "$upTo", color = T.Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                    modifier = Modifier.width(56.dp).semantics { contentDescription = "Up to ayah $upTo" },
+                )
+                StepButton("+", "One ayah more", upTo < verses.last()) { upTo += 1 }
+            }
+            Spacer(Modifier.height(20.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SoftButton("Up to ayah $upTo", Modifier.weight(1f)) { save(upTo) }
+                Box(Modifier.weight(1f)) { PrimaryButton("All of it") { save(verses.last()) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepButton(symbol: String, label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(if (enabled) T.AccentTint else T.Track)
+            .clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { Text(symbol, color = if (enabled) T.Accent else T.Muted, fontSize = 22.sp, fontWeight = FontWeight.SemiBold) }
 }
 
 /**

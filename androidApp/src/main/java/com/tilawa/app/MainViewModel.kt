@@ -172,9 +172,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             update { updated }
             return segment.surah.name.takeIf { finished }
         }
-        val first = segment.verses.firstOrNull()?.let { segment.surah.chunkIndexOf(it.id) }?.takeIf { it >= 0 } ?: state.currentChunkIndex
-        val last = segment.verses.lastOrNull()?.let { segment.surah.chunkIndexOf(it.id) }?.takeIf { it >= 0 } ?: first
-        val (updated, finishedPass) = Stats.recordRead(state, segment.verses.size, segment.surah.chunks.size, last - first + 1)
+        // Move past the chunks read to their end. Someone who stopped partway through one starts there again
+        // next time (the verses they did read are counted all the same).
+        val lastId = segment.verses.lastOrNull()?.id ?: 0
+        val chunksRead = segment.verses.map { segment.surah.chunkIndexOf(it.id) }.filter { it >= 0 }.distinct()
+            .count { (segment.surah.chunks[it].ayahIds.lastOrNull() ?: 0) <= lastId }
+        if (chunksRead == 0) {
+            update { Stats.recordVerses(it, segment.verses.size) }
+            return null
+        }
+        val (updated, finishedPass) = Stats.recordRead(state, segment.verses.size, segment.surah.chunks.size, chunksRead)
         update { updated }
         return segment.surah.name.takeIf { finishedPass }
     }
