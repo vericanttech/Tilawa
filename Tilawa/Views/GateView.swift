@@ -420,7 +420,17 @@ struct MushafPageSheet: View {
     let now: Mushaf.Ref?
 
     @Environment(\.dismiss) private var dismiss
+    @State private var shown: Int?
     private let quran = QuranService.shared
+
+    /// The page on screen: the reading's page, or another of this session's pages.
+    private var current: Int { shown ?? page }
+
+    /// The pages this session's verses are on.
+    private var sessionPages: ClosedRange<Int> {
+        guard let first = session.min(), let last = session.max() else { return page...page }
+        return Mushaf.page(surah: first.surah, ayah: first.ayah)...Mushaf.page(surah: last.surah, ayah: last.ayah)
+    }
 
     private struct Run: Identifiable {
         let id: Int
@@ -439,7 +449,7 @@ struct MushafPageSheet: View {
         let runs = makeRuns()
         VStack(spacing: 0) {
             HStack {
-                Text("Page \(page) · Juz \(Mushaf.juz(page: page))")
+                Text("Page \(current) · Juz \(Mushaf.juz(page: current))")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(DesignTokens.ink)
                 Spacer()
@@ -473,9 +483,23 @@ struct MushafPageSheet: View {
                                 .accessibilityHidden(!segment.inSession)
                         }
                     }
-                    Text("\(page)")
+                    Text("\(current)")
                         .font(.system(size: 12))
                         .foregroundColor(DesignTokens.muted)
+                    // The session goes on to another page: turn to it.
+                    if sessionPages.count > 1 {
+                        HStack(spacing: 10) {
+                            if current > sessionPages.lowerBound {
+                                Button("Previous page") { shown = current - 1 }
+                                    .buttonStyle(SoftButtonStyle(height: 46))
+                            }
+                            if current < sessionPages.upperBound {
+                                Button("Next page · \(current + 1)") { shown = current + 1 }
+                                    .buttonStyle(PrimaryButtonStyle(height: 46))
+                            }
+                        }
+                        .padding(.top, 4)
+                    }
                     Text("The verses you’re reading are marked. The rest of the page opens as you read on.")
                         .font(.system(size: 12))
                         .foregroundColor(DesignTokens.muted)
@@ -484,13 +508,14 @@ struct MushafPageSheet: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
             }
+            .id(current)
         }
         .background(DesignTokens.paper.ignoresSafeArea())
     }
 
     private func makeRuns() -> [Run] {
         var runs: [Run] = []
-        for ref in Mushaf.refs(onPage: page, quran: quran) {
+        for ref in Mushaf.refs(onPage: current, quran: quran) {
             if let last = runs.last, last.surah.id == ref.surah {
                 runs[runs.count - 1] = Run(id: last.id, surah: last.surah, refs: last.refs + [ref])
             } else if let surah = quran.surah(id: ref.surah) {

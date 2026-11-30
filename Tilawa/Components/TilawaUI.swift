@@ -22,19 +22,24 @@ struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 
-/// Soft teal button for secondary actions that still deserve weight.
+/// Outlined teal button for a second action beside a primary one: same size and type, clearly active
+/// (a pale fill read as disabled next to the primary button).
 struct SoftButtonStyle: ButtonStyle {
     var height: CGFloat = 56
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .semibold))
+            .font(.system(size: 17, weight: .semibold))
             .foregroundColor(DesignTokens.accent)
             .frame(maxWidth: .infinity)
             .frame(height: height)
             .background(
                 RoundedRectangle(cornerRadius: DesignTokens.radiusLg, style: .continuous)
-                    .fill(DesignTokens.accentTint.opacity(configuration.isPressed ? 0.7 : 1))
+                    .fill(configuration.isPressed ? DesignTokens.accentTint : DesignTokens.paper)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DesignTokens.radiusLg, style: .continuous)
+                    .stroke(DesignTokens.accent, lineWidth: 1.5)
             )
     }
 }
