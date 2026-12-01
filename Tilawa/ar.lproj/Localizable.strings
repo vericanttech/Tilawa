@@ -154,6 +154,10 @@
 "due.in_minutes" = "بعد %1$ld د";
 "due.later_today" = "لاحقًا اليوم";
 "due.tomorrow" = "غدًا";
+"feedback.no_mail" = "لا يوجد تطبيق بريد. راسلنا على %1$@";
+"feedback.send" = "أرسل ملاحظاتك";
+"feedback.send_detail" = "أخبرنا بما ينفع وما لا ينفع.";
+"feedback.subject" = "ملاحظات حول Tilawa";
 "gate.ayah_mark" = "الآية %1$ld";
 "gate.done_reading" = "أنهيت القراءة";
 "gate.keep_reading" = "تابع القراءة";
@@ -441,6 +445,7 @@
 "session.minutes" = "%1$ld د";
 "settings.app_pausing" = "الإيقاف المؤقت للتطبيقات";
 "settings.goal" = "هدفي";
+"settings.improve" = "ساعدنا في تحسين Tilawa";
 "settings.language" = "اللغة";
 "settings.pause_again" = "أعد الإيقاف بعد";
 "settings.paused_apps" = "التطبيقات الموقوفة";
@@ -520,6 +525,8 @@
 "unlock.m30" = "تطبيقاتك مفتوحة خلال الدقائق الـ30 القادمة.";
 "unlock.m60" = "تطبيقاتك مفتوحة خلال الساعة القادمة.";
 "unlock.none" = "تطبيقاتك مفتوحة.";
+"usage.share" = "مشاركة بيانات الاستخدام دون هوية";
+"usage.share_detail" = "أرقام مثل الجلسات المكتملة وأيام القراءة، دون اسمك أو الآيات التي تقرؤها.";
 "week.day_desc" = "%1$@: %2$@";
 "week.in_a_row.few" = "%1$ld أيام متتالية";
 "week.in_a_row.many" = "%1$ld يومًا متتاليًا";

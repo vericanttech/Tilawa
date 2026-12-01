@@ -462,6 +462,7 @@ struct KhatmCard: View {
 
     private func read() {
         appState.gateWird = .khatm
+        Analytics.nextSource = "khatm_card"
         shield.userRequestedReadingGate = true
         shield.skipGateAfterAddingApps = false
     }

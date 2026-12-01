@@ -22,6 +22,7 @@
 		B1004 /* QuranService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1004 /* QuranService.swift */; };
 		B1005 /* ShieldService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1005 /* ShieldService.swift */; };
 		B1006 /* StatsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1006 /* StatsService.swift */; };
+		B1030 /* Analytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1030 /* Analytics.swift */; };
 		B1007 /* AppStateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1007 /* AppStateStore.swift */; };
 		B1008 /* GateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1008 /* GateView.swift */; };
 		B1009 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1009 /* HomeView.swift */; };
@@ -45,6 +46,7 @@
 		B1027 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1027 /* OnboardingView.swift */; };
 		B1028 /* ProgressTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1028 /* ProgressTabView.swift */; };
 		B1029 /* translation_info.txt in Resources */ = {isa = PBXBuildFile; fileRef = F1029 /* translation_info.txt */; };
+		B1031 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = F1031 /* GoogleService-Info.plist */; };
 		B2030 /* DeviceActivity.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FB1B34DE2F6837ED00F316C0 /* DeviceActivity.framework */; };
 		FBFA7A102F670B04004DA9DA /* Lateef-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FBFA7A0B2F670B04004DA9DA /* Lateef-Regular.ttf */; };
 		FBFA7A112F670B04004DA9DA /* CormorantGaramond-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FBFA7A0C2F670B04004DA9DA /* CormorantGaramond-Italic.ttf */; };
@@ -93,6 +95,7 @@
 		F1004 /* QuranService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuranService.swift; sourceTree = "<group>"; };
 		F1005 /* ShieldService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldService.swift; sourceTree = "<group>"; };
 		F1006 /* StatsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsService.swift; sourceTree = "<group>"; };
+		F1030 /* Analytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Analytics.swift; sourceTree = "<group>"; };
 		F1007 /* AppStateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStateStore.swift; sourceTree = "<group>"; };
 		F1008 /* GateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GateView.swift; sourceTree = "<group>"; };
 		F1009 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
@@ -116,6 +119,7 @@
 		F1027 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		F1028 /* ProgressTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressTabView.swift; sourceTree = "<group>"; };
 		F1029 /* translation_info.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = translation_info.txt; sourceTree = "<group>"; };
+		F1031 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		FB1B34DE2F6837ED00F316C0 /* DeviceActivity.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = DeviceActivity.framework; path = System/Library/Frameworks/DeviceActivity.framework; sourceTree = SDKROOT; };
 		FBFA7A0B2F670B04004DA9DA /* Lateef-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Lateef-Regular.ttf"; path = "Tilawa/Resources/Lateef-Regular.ttf"; sourceTree = "<group>"; };
 		FBFA7A0C2F670B04004DA9DA /* CormorantGaramond-Italic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "CormorantGaramond-Italic.ttf"; path = "Tilawa/Resources/CormorantGaramond-Italic.ttf"; sourceTree = "<group>"; };
@@ -206,6 +210,7 @@
 				FAPPICON /* Assets.xcassets */,
 				F1019 /* tilawa_quran.json */,
 				F1029 /* translation_info.txt */,
+				F1031 /* GoogleService-Info.plist */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -231,6 +236,7 @@
 				F1004 /* QuranService.swift */,
 				F1005 /* ShieldService.swift */,
 				F1006 /* StatsService.swift */,
+				F1030 /* Analytics.swift */,
 				F1007 /* AppStateStore.swift */,
 				WSNAP /* ReadingWidgetSnapshot.swift */,
 				F1025 /* Localization.swift */,
@@ -376,6 +382,7 @@
 				FBFA7A142F670B04004DA9DA /* CormorantGaramond-Regular.ttf in Resources */,
 				B1019 /* tilawa_quran.json in Resources */,
 				B1029 /* translation_info.txt in Resources */,
+				B1031 /* GoogleService-Info.plist in Resources */,
 				B1022 /* en.lproj/Localizable.strings in Resources */,
 				B1023 /* fr.lproj/Localizable.strings in Resources */,
 				B1024 /* ar.lproj/Localizable.strings in Resources */,
@@ -409,6 +416,7 @@
 				B1004 /* QuranService.swift in Sources */,
 				B1005 /* ShieldService.swift in Sources */,
 				B1006 /* StatsService.swift in Sources */,
+				B1030 /* Analytics.swift in Sources */,
 				B1007 /* AppStateStore.swift in Sources */,
 				WRAPP /* ReadingWidgetSnapshot.swift in Sources */,
 				B1008 /* GateView.swift in Sources */,

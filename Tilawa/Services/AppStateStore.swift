@@ -11,6 +11,9 @@ final class AppStateStore: ObservableObject {
             StatsService.shared.saveState(state)
             ShieldContext.write(from: state)
             if oldValue.reminderKey != state.reminderKey || oldValue.language != state.language { rescheduleReminders() }
+            if oldValue.hasCompletedOnboarding && oldValue.remindersOn != state.remindersOn {
+                Analytics.track(AnalyticsEvent.remindersChanged, ["on": state.remindersOn, "every_hours": state.remindEveryHours])
+            }
             if oldValue.hasCompletedOnboarding != state.hasCompletedOnboarding ||
                 oldValue.selectedSurahId != state.selectedSurahId ||
                 oldValue.currentChunkIndex != state.currentChunkIndex ||
@@ -57,6 +60,9 @@ final class AppStateStore: ObservableObject {
     }
 
     func setGoal(_ goal: ReadingGoal) {
+        if goal != state.goal && state.hasCompletedOnboarding {
+            Analytics.track(AnalyticsEvent.goalChanged, ["goal": goal.rawValue])
+        }
         state.goal = goal
         // Read with meaning starts in English; leaving it goes back to Arabic.
         // Someone who reads in transliteration keeps it.
@@ -70,6 +76,39 @@ final class AppStateStore: ObservableObject {
     func completeOnboarding() {
         state.hasCompletedOnboarding = true
         state.isFirstLaunch = false
+        Analytics.track(AnalyticsEvent.onboardingDone, [
+            "goal": state.goal.rawValue, "read_in": state.readIn.rawValue,
+            "reminders": state.remindersOn, "session_minutes": state.readingSessionLength.rawValue,
+        ])
+    }
+
+    // MARK: - Usage counts for a reading session
+
+    private var sessionSource = "pause"
+    private var sessionOpenedAt = Date()
+
+    private func kind(_ wirdId: Int?) -> String {
+        guard let wirdId else { return "main" }
+        return wirdId == Khatm.segmentId ? "khatm" : "wird"
+    }
+
+    /// A pause opened on its first page.
+    func trackSessionStart(wirdId: Int?) {
+        sessionSource = Analytics.nextSource
+        Analytics.nextSource = "pause"
+        sessionOpenedAt = Date()
+        Analytics.track(AnalyticsEvent.sessionStart, ["source": sessionSource, "kind": kind(wirdId)])
+    }
+
+    /// A pause ended after `read` pages (no verses or surahs, only how much).
+    func trackSessionDone(read: [ReadingSegment], finished: [String]) {
+        guard let last = read.last else { return }
+        Analytics.track(AnalyticsEvent.sessionDone, [
+            "source": sessionSource, "kind": kind(last.wirdId), "goal": state.goal.rawValue,
+            "read_in": state.readIn.rawValue, "verses": read.reduce(0) { $0 + $1.verses.count }, "pages": read.count,
+            "minutes": min(max(Int(Date().timeIntervalSince(sessionOpenedAt) / 60), 0), 120),
+            "finished_surah": !finished.isEmpty,
+        ])
     }
 
     /// Reload state from UserDefaults (e.g. after StatsService.resetProgress()).
@@ -184,6 +223,14 @@ final class AppStateStore: ObservableObject {
             guard let plan = state.khatm else { return nil }
             let moved = Khatm.record(plan, surah: segment.surah.id, ayahs: segment.verses.map(\.id))
             let finished = !Khatm.isComplete(plan) && Khatm.isComplete(moved)
+            let dayBefore = Khatm.today(plan)
+            if dayBefore.left > 0 && Khatm.today(moved).left == 0 && !dayBefore.overdue {
+                Analytics.track(AnalyticsEvent.khatmDayDone, ["days_left": dayBefore.daysLeft])
+            }
+            if finished {
+                let days = (Calendar.current.dateComponents([.day], from: plan.startDay, to: Calendar.current.startOfDay(for: Date())).day ?? 0) + 1
+                Analytics.track(AnalyticsEvent.khatmFinished, ["days_taken": days])
+            }
             var updated = state
             StatsService.shared.recordVerses(ayahCount: segment.verses.count, state: &updated)
             updated.khatm = moved
@@ -272,14 +319,20 @@ final class AppStateStore: ObservableObject {
 
     // MARK: - Khatm
 
-    func startKhatm(page: Int, days: Int) { state.khatm = Khatm.start(page: page, days: days) }
+    func startKhatm(page: Int, days: Int) {
+        state.khatm = Khatm.start(page: page, days: days)
+        Analytics.track(AnalyticsEvent.khatmStarted, ["days": days, "start_juz": Mushaf.juz(page: page)])
+    }
 
     func rescheduleKhatm(days: Int) {
         guard let plan = state.khatm else { return }
         state.khatm = Khatm.reschedule(plan, days: days)
     }
 
-    func stopKhatm() { state.khatm = nil }
+    func stopKhatm() {
+        if let plan = state.khatm { Analytics.track(AnalyticsEvent.khatmStopped, ["pages_done": Khatm.pagesDone(plan)]) }
+        state.khatm = nil
+    }
 
     /// Next page of a wird surah, after ayah `after` (or after today's progress when nil).
     private func wirdSegment(_ id: Int, after: Int?) -> ReadingSegment? {
@@ -295,6 +348,9 @@ final class AppStateStore: ObservableObject {
         guard Wird.canAdd(state) else { return }
         let id = (state.wird.map(\.id).max() ?? 0) + 1
         state.wird.append(WirdItem(id: id, surahId: surahId, weekdays: weekdays, everyDays: everyDays, remindAt: remindAt))
+        Analytics.track(AnalyticsEvent.wirdAdded, [
+            "every_days": everyDays, "weekdays": weekdays.count, "timed": remindAt != nil, "count": state.wird.count,
+        ])
     }
 
     func updateWird(_ item: WirdItem) {

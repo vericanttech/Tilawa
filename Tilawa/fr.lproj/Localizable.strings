@@ -138,6 +138,10 @@
 "due.in_minutes" = "dans %1$ld min";
 "due.later_today" = "plus tard aujourd’hui";
 "due.tomorrow" = "demain";
+"feedback.no_mail" = "Aucune app de messagerie. Écrivez-nous à %1$@";
+"feedback.send" = "Envoyer un avis";
+"feedback.send_detail" = "Dites-nous ce qui marche et ce qui ne marche pas.";
+"feedback.subject" = "Avis sur Tilawa";
 "gate.ayah_mark" = "Verset %1$ld";
 "gate.done_reading" = "Lecture terminée";
 "gate.keep_reading" = "Continuer";
@@ -385,6 +389,7 @@
 "session.minutes" = "%1$ld min";
 "settings.app_pausing" = "Mise en pause des apps";
 "settings.goal" = "Mon objectif";
+"settings.improve" = "Aidez à améliorer Tilawa";
 "settings.language" = "Langue";
 "settings.pause_again" = "Remettre en pause après";
 "settings.paused_apps" = "Apps en pause";
@@ -452,6 +457,8 @@
 "unlock.m30" = "Vos apps sont ouvertes pour les 30 prochaines minutes.";
 "unlock.m60" = "Vos apps sont ouvertes pour la prochaine heure.";
 "unlock.none" = "Vos apps sont ouvertes.";
+"usage.share" = "Partager l’utilisation anonyme";
+"usage.share_detail" = "Des chiffres comme les séances terminées et les jours de lecture. Jamais votre nom ni les versets lus.";
 "week.day_desc" = "%1$@ : %2$@";
 "week.in_a_row.one" = "1 jour d’affilée";
 "week.in_a_row.other" = "%1$ld jours d’affilée";

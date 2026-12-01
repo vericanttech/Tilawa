@@ -1,6 +1,9 @@
 import SwiftUI
 import UIKit
 import UserNotifications
+#if canImport(FirebaseCore)
+import FirebaseCore
+#endif
 
 /// Handles shield “open Tilawa to read” notification: show gate when user taps the banner.
 enum TilawaNotificationGate {
@@ -11,6 +14,10 @@ enum TilawaNotificationGate {
 final class TilawaAppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = TilawaNotificationCenterDelegate.shared
+        #if canImport(FirebaseCore)
+        FirebaseApp.configure()
+        #endif
+        Analytics.start()
         return true
     }
 }
@@ -27,6 +34,7 @@ final class TilawaNotificationCenterDelegate: NSObject, UNUserNotificationCenter
         // A reading reminder: open the reading (today's wird first, then the main surah).
         if response.notification.request.identifier.hasPrefix(Reminders.idPrefix) {
             Task { @MainActor in
+                Analytics.nextSource = "reminder"
                 UserDefaults.standard.set(true, forKey: TilawaNotificationGate.pendingFromNotificationKey)
                 ShieldService.shared.userRequestedReadingGate = true
             }
@@ -36,6 +44,7 @@ final class TilawaNotificationCenterDelegate: NSObject, UNUserNotificationCenter
         Task { @MainActor in
             let shield = ShieldService.shared
             guard shield.canStartNewGate else { return }
+            Analytics.nextSource = "pause_notification"
             UserDefaults.standard.set(true, forKey: TilawaNotificationGate.pendingFromNotificationKey)
             shield.userRequestedReadingGate = true
             shield.skipGateAfterAddingApps = false
@@ -141,11 +150,13 @@ struct TilawaApp: App {
                 guard url == ReadingWidgetSnapshot.url else { return }
                 guard !shield.userRequestedReadingGate && !shield.showingCompletion else { return }
                 appState.gateWird = .none
+                Analytics.nextSource = "widget"
                 shield.skipGateAfterAddingApps = false
                 shield.userRequestedReadingGate = true
             }
             .onChange(of: scenePhase) { newValue in
                 if newValue == .active {
+                    Analytics.trackDailyOpen()
                     // Keeps a few days of reminders queued, with today's verses.
                     appState.rescheduleReminders()
                     if UserDefaults.standard.bool(forKey: TilawaNotificationGate.pendingFromNotificationKey) {

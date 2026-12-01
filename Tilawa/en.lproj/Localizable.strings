@@ -138,6 +138,10 @@
 "due.in_minutes" = "in %1$ld min";
 "due.later_today" = "later today";
 "due.tomorrow" = "tomorrow";
+"feedback.no_mail" = "No email app found. Write to us at %1$@";
+"feedback.send" = "Send feedback";
+"feedback.send_detail" = "Tell us what works and what doesn’t.";
+"feedback.subject" = "Tilawa feedback";
 "gate.ayah_mark" = "Ayah %1$ld";
 "gate.done_reading" = "Done reading";
 "gate.keep_reading" = "Keep reading";
@@ -385,6 +389,7 @@
 "session.minutes" = "%1$ld min";
 "settings.app_pausing" = "App pausing";
 "settings.goal" = "My goal";
+"settings.improve" = "Help improve Tilawa";
 "settings.language" = "Language";
 "settings.pause_again" = "Pause again after";
 "settings.paused_apps" = "Paused apps";
@@ -452,6 +457,8 @@
 "unlock.m30" = "Your apps are open for the next 30 minutes.";
 "unlock.m60" = "Your apps are open for the next hour.";
 "unlock.none" = "Your apps are open.";
+"usage.share" = "Share anonymous usage";
+"usage.share_detail" = "Counts like sessions finished and days read. Never your name or the verses you read.";
 "week.day_desc" = "%1$@: %2$@";
 "week.in_a_row.one" = "1 day in a row";
 "week.in_a_row.other" = "%1$ld days in a row";

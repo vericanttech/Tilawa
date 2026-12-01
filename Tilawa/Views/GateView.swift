@@ -213,7 +213,10 @@ struct ReadingView: View {
         .background(DesignTokens.paper.ignoresSafeArea())
         .overlay(alignment: .topTrailing) { ZStack(alignment: .topTrailing) { textSettingsOverlay } }
         .onAppear {
-            if page == nil { page = appState.firstSegment(wirdId: wirdId) }
+            if page == nil {
+                page = appState.firstSegment(wirdId: wirdId)
+                appState.trackSessionStart(wirdId: page?.wirdId ?? wirdId)
+            }
         }
         .sheet(isPresented: $askingHowFar) {
             if let page, let first = page.verses.first?.id, let last = page.verses.last?.id {
@@ -362,6 +365,7 @@ struct ReadingView: View {
     }
 
     private func end() {
+        appState.trackSessionDone(read: read, finished: finished)
         if let info = appState.doneInfo(read: read, finished: finished) {
             onFinish(info)
         } else {

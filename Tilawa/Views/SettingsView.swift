@@ -13,6 +13,8 @@ struct SettingsView: View {
     private enum Fold { case wird, khatm, reading, reminders }
     @State private var openFold: Fold?
     @State private var showingKhatmSheet = false
+    @State private var shareUsage = Analytics.enabled
+    @State private var noMailApp = false
     /// The wird sheet: nil = closed; `.some(nil)` = adding; `.some(item)` = editing it.
     @State private var wirdEditor: WirdEditorTarget?
 
@@ -46,6 +48,7 @@ struct SettingsView: View {
                         lockScheduleSection
                     }
                     languageSection
+                    improveSection
                     dataSection
                     aboutSection
                 }
@@ -74,6 +77,9 @@ struct SettingsView: View {
             }
         } message: {
             Text(Localization.L("settings.reset_confirm_message", lang))
+        }
+        .alert(tr("feedback.no_mail", feedbackAddress), isPresented: $noMailApp) {
+            Button(tr("common.ok")) { }
         }
         .alert(Localization.L("setup.simulator_alert_title", lang), isPresented: $simulatorAlert) {
             Button(role: .cancel) { } label: {
@@ -375,6 +381,68 @@ struct SettingsView: View {
         }
         .tint(DesignTokens.accent)
         .padding(DesignTokens.spacingL)
+    }
+
+    // MARK: - Help improve Tilawa
+
+    private var improveSection: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.spacingM) {
+            Text(tr("settings.improve"))
+                .font(sectionLabelFont)
+                .tracking(0.22)
+                .textCase(.uppercase)
+                .foregroundColor(DesignTokens.sectionLabel)
+            VStack(spacing: 0) {
+                Button(action: sendFeedback) {
+                    HStack(spacing: DesignTokens.spacingM) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(tr("feedback.send"))
+                                .font(.system(size: 17))
+                                .foregroundColor(DesignTokens.primaryText)
+                            Text(tr("feedback.send_detail"))
+                                .font(.system(size: 13))
+                                .foregroundColor(DesignTokens.secondaryText)
+                        }
+                        Spacer()
+                        Image(systemName: "envelope")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundColor(DesignTokens.accent)
+                    }
+                    .padding(DesignTokens.spacingL)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Rectangle().fill(DesignTokens.cardBorder).frame(height: 1)
+                settingToggle(tr("usage.share"), tr("usage.share_detail"), Binding(get: { shareUsage }, set: { on in
+                    // Said once, before it stops: so we can tell how many people turn it off.
+                    if !on { Analytics.track("usage_sharing_off") }
+                    Analytics.enabled = on
+                    shareUsage = on
+                }))
+            }
+            .background(DesignTokens.cardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusLg))
+        }
+    }
+
+    /// Opens an email to us with the app version, phone and language filled in underneath.
+    private func sendFeedback() {
+        Analytics.track(AnalyticsEvent.feedbackOpened)
+        var system = utsname()
+        uname(&system)
+        let model = withUnsafePointer(to: &system.machine) {
+            $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) }
+        }
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        let body = "\n\n\n—\nTilawa \(version) · iOS \(UIDevice.current.systemVersion) · \(model) · \(L10n.language.localeCode)"
+        var mail = URLComponents()
+        mail.scheme = "mailto"
+        mail.path = feedbackAddress
+        mail.queryItems = [URLQueryItem(name: "subject", value: tr("feedback.subject")), URLQueryItem(name: "body", value: body)]
+        guard let url = mail.url else { noMailApp = true; return }
+        UIApplication.shared.open(url) { opened in
+            if !opened { noMailApp = true }
+        }
     }
 
     // MARK: - Lock schedule

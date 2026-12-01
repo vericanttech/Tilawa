@@ -132,6 +132,7 @@ struct HomeView: View {
 
             Button(goal.actionTitle) {
                 appState.gateWird = .none
+                Analytics.nextSource = "today"
                 shield.userRequestedReadingGate = true
                 shield.skipGateAfterAddingApps = false
             }
@@ -445,6 +446,7 @@ struct WirdCard: View {
                     let canOpen = !Features.appPausing || shield.canStartNewGate || !shield.hasAppsToShield
                     Button(upTo == 0 ? tr("wird.read") : tr("wird.continue")) {
                         appState.gateWird = .item(item.id)
+                        Analytics.nextSource = "wird_card"
                         shield.userRequestedReadingGate = true
                         shield.skipGateAfterAddingApps = false
                     }
