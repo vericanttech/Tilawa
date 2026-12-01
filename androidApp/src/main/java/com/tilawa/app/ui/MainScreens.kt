@@ -590,6 +590,19 @@ fun SettingsScreen(vm: MainViewModel) {
             vm.update { it.copy(language = v) }
         }
 
+        SectionLabel(tr("settings.improve"))
+        Card(padding = 0.dp, radius = 20.dp) {
+            SettingsRow(tr("feedback.send"), tr("feedback.send_detail")) { sendFeedback(context) }
+            Hairline()
+            var sharing by remember { mutableStateOf(com.tilawa.app.analytics.Analytics.enabled) }
+            ToggleRow(tr("usage.share"), tr("usage.share_detail"), sharing) { v ->
+                // Said once, before it stops: so we can tell how many people turn it off.
+                if (!v) com.tilawa.app.analytics.Analytics.track("usage_sharing_off")
+                com.tilawa.app.analytics.Analytics.enabled = v
+                sharing = v
+            }
+        }
+
         Spacer(Modifier.height(8.dp))
         TextButton(onClick = { showReset = true }, modifier = Modifier.fillMaxWidth()) {
             Text(tr("settings.reset"), color = T.Danger, fontSize = 15.sp)
@@ -616,6 +629,26 @@ private fun ReadingPreview(vm: MainViewModel) {
         }
         VerseMark(verse.id)
         VerseLines(verse, state.readIn, state.showArabic, state.showTransliteration, state.showMeaning)
+    }
+}
+
+/** Where feedback goes. */
+const val FEEDBACK_ADDRESS = "feedback@tilawa.app"
+
+/** Opens an email to us with the app version, phone and language filled in underneath. */
+private fun sendFeedback(context: android.content.Context) {
+    com.tilawa.app.analytics.Analytics.track(com.tilawa.app.analytics.Events.FEEDBACK_OPENED)
+    val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
+    val details = "\n\n\n—\nTilawa $version · Android ${android.os.Build.VERSION.RELEASE} · " +
+        "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · ${com.tilawa.app.i18n.L10n.language.name.lowercase()}"
+    val intent = Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:"))
+        .putExtra(Intent.EXTRA_EMAIL, arrayOf(FEEDBACK_ADDRESS))
+        .putExtra(Intent.EXTRA_SUBJECT, tr("feedback.subject"))
+        .putExtra(Intent.EXTRA_TEXT, details)
+    try {
+        context.startActivity(intent)
+    } catch (e: android.content.ActivityNotFoundException) {
+        android.widget.Toast.makeText(context, tr("feedback.no_mail", FEEDBACK_ADDRESS), android.widget.Toast.LENGTH_LONG).show()
     }
 }
 

@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "491208480198",
+    "project_id": "tilawa-reading",
+    "storage_bucket": "tilawa-reading.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:491208480198:android:d8af5e8e91153adfc94ec7",
+        "android_client_info": {
+          "package_name": "com.tilawa.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAl5RHHTge0Cm2I3MD1IyaiPpf62tiaWwk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:491208480198:android:6e75d6893251b91dc94ec7",
+        "android_client_info": {
+          "package_name": "com.tilawa.app.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAl5RHHTge0Cm2I3MD1IyaiPpf62tiaWwk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

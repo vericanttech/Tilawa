@@ -26,6 +26,8 @@ import com.tilawa.app.data.Verse
 import com.tilawa.app.data.Wird
 import com.tilawa.app.data.Mushaf
 import com.tilawa.app.data.Khatm
+import com.tilawa.app.analytics.Analytics
+import com.tilawa.app.analytics.Events
 import com.tilawa.app.data.WirdItem
 import com.tilawa.app.reminders.Reminders
 
@@ -54,6 +56,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private set
 
     init {
+        Analytics.init(application)
         writePauseText()
         if (!state.readAyahsSeeded) update { Mushaf.seedIfNeeded(it, quran) }
     }
@@ -70,6 +73,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             before.hasCompletedOnboarding != state.hasCompletedOnboarding ||
             before.wird != state.wird || before.isPro != state.isPro
         if (reminderChanged) rescheduleReminders()
+        if (before.hasCompletedOnboarding && before.remindersOn != state.remindersOn) {
+            Analytics.track(Events.REMINDERS_CHANGED, "on" to state.remindersOn, "every_hours" to state.remindEveryHours)
+        }
         val widgetChanged = before.hasCompletedOnboarding != state.hasCompletedOnboarding ||
             before.selectedSurahId != state.selectedSurahId || before.currentChunkIndex != state.currentChunkIndex ||
             before.readIn != state.readIn || before.goal != state.goal
@@ -98,9 +104,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         kotlin.concurrent.thread { Reminders.post(app) }
     }
 
-    fun completeOnboarding() = update { it.copy(hasCompletedOnboarding = true, isFirstLaunch = false) }
+    fun completeOnboarding() {
+        update { it.copy(hasCompletedOnboarding = true, isFirstLaunch = false) }
+        Analytics.track(
+            Events.ONBOARDING_DONE, "goal" to state.goal.name.lowercase(), "read_in" to state.readIn.name.lowercase(),
+            "reminders" to state.remindersOn, "session_minutes" to state.readingSessionLength.seconds / 60,
+        )
+    }
     /** Read with meaning starts in English; leaving it goes back to Arabic. A reader who picked transliteration keeps it. */
     fun setGoal(goal: ReadingGoal) = update {
+        if (goal != it.goal && it.hasCompletedOnboarding) Analytics.track(Events.GOAL_CHANGED, "goal" to goal.name.lowercase())
         val readIn = when {
             goal == ReadingGoal.MEANING -> ReadIn.ENGLISH
             it.readIn == ReadIn.ENGLISH -> ReadIn.ARABIC
@@ -118,10 +131,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * Opens a pause. Pauses from a paused app (or its notification) read today's wird first, if one is due;
      * "Read now" on Today reads the main surah, and a wird card passes its own [wirdId].
      */
-    fun showGate(packageName: String?, wirdId: Long? = null, useWird: Boolean = packageName != null) {
+    fun showGate(packageName: String?, wirdId: Long? = null, useWird: Boolean = packageName != null, source: String? = null) {
         done = null
         gatePackage = packageName ?: MANUAL_GATE
         gateWirdId = wirdId ?: if (useWird) Wird.current(state, quran)?.id else null
+        gateSource = source ?: when {
+            packageName != null -> "pause"
+            wirdId == Khatm.SEGMENT_ID -> "khatm_card"
+            wirdId != null -> "wird_card"
+            else -> "today"
+        }
+        gateOpenedAt = System.currentTimeMillis()
+        Analytics.track(Events.SESSION_START, "source" to gateSource, "kind" to kindOf(gateWirdId))
+    }
+
+    /** Where the open pause came from, and when it opened (for the usage counts). */
+    private var gateSource = "today"
+    private var gateOpenedAt = 0L
+
+    private fun kindOf(wirdId: Long?): String = when (wirdId) {
+        null -> "main"
+        Khatm.SEGMENT_ID -> "khatm"
+        else -> "wird"
     }
 
     fun dismissGate() { gatePackage = null; gateWirdId = null }
@@ -184,6 +215,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val moved = Khatm.record(plan, segment.surah.id, segment.verses.map { it.id })
             val finished = !Khatm.isComplete(plan) && Khatm.isComplete(moved)
             update { Stats.recordVerses(it, segment.verses.size).copy(khatm = moved, khatmsCompleted = it.khatmsCompleted + if (finished) 1 else 0) }
+            val dayBefore = Khatm.today(plan)
+            if (dayBefore.left > 0 && Khatm.today(moved).left == 0 && !dayBefore.overdue) {
+                Analytics.track(Events.KHATM_DAY_DONE, "days_left" to dayBefore.daysLeft)
+            }
+            if (finished) Analytics.track(Events.KHATM_FINISHED, "days_taken" to (Stats.today() - plan.startDay + 1))
             return tr("khatm.the_quran").takeIf { finished }
         }
         if (segment.wirdId != null) {
@@ -210,6 +246,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun finishSession(read: List<Segment>, finished: List<String>) {
         val last = read.lastOrNull() ?: return dismissGate()
         val count = read.sumOf { it.verses.size }
+        Analytics.track(
+            Events.SESSION_DONE,
+            "source" to gateSource, "kind" to kindOf(last.wirdId), "goal" to state.goal.name.lowercase(),
+            "read_in" to state.readIn.name.lowercase(), "verses" to count, "pages" to read.size,
+            "minutes" to ((System.currentTimeMillis() - gateOpenedAt) / 60_000).coerceIn(0, 120),
+            "finished_surah" to finished.isNotEmpty(),
+        )
         val chip = when {
             finished.isNotEmpty() -> tr("done.finished", finished.last())
             last.wirdId == Khatm.SEGMENT_ID -> last.verses.last().id.let { id ->
@@ -268,9 +311,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return Segment(surah, Khatm.SEGMENT_ID, verses).takeIf { verses.isNotEmpty() }
     }
 
-    fun startKhatm(startPage: Int, days: Int) = update { it.copy(khatm = Khatm.start(startPage, days)) }
+    fun startKhatm(startPage: Int, days: Int) {
+        update { it.copy(khatm = Khatm.start(startPage, days)) }
+        Analytics.track(Events.KHATM_STARTED, "days" to days, "start_juz" to Mushaf.juz(startPage))
+    }
+
     fun rescheduleKhatm(days: Int) = update { s -> s.copy(khatm = s.khatm?.let { Khatm.reschedule(it, days) }) }
-    fun stopKhatm() = update { it.copy(khatm = null) }
+
+    fun stopKhatm() {
+        state.khatm?.let { Analytics.track(Events.KHATM_STOPPED, "pages_done" to with(Khatm) { it.pagesDone }) }
+        update { it.copy(khatm = null) }
+    }
 
     /** Next page of a wird surah, after ayah [after] (or after today's progress when null). */
     private fun wirdSegment(id: Long, after: Int?): Segment? {
@@ -287,6 +338,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!Wird.canAdd(state)) return
         val item = WirdItem(System.currentTimeMillis(), surahId, weekdays, everyDays, Stats.today(), remindAt)
         update { it.copy(wird = it.wird + item) }
+        Analytics.track(Events.WIRD_ADDED, "every_days" to everyDays, "weekdays" to weekdays.size, "timed" to (remindAt != null), "count" to state.wird.size)
     }
 
     fun updateWird(item: WirdItem) = update { s -> s.copy(wird = s.wird.map { if (it.id == item.id) item else it }) }

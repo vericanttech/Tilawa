@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshNextReminder()
+        com.tilawa.app.analytics.Analytics.trackDailyOpen()
         com.tilawa.app.widget.ReadingWidget.refresh(this)
     }
 
@@ -51,15 +52,15 @@ class MainActivity : ComponentActivity() {
             // A reading reminder: today's wird first, then the main surah.
             intent?.getBooleanExtra(EXTRA_REMINDER, false) == true -> {
                 intent.removeExtra(EXTRA_REMINDER)
-                viewModel.showGate(null, useWird = true)
+                viewModel.showGate(null, useWird = true, source = "reminder")
             }
             // The home screen widget: the main surah, where the person left off.
             intent?.getBooleanExtra(EXTRA_WIDGET, false) == true -> {
                 intent.removeExtra(EXTRA_WIDGET)
-                viewModel.showGate(null, useWird = false)
+                viewModel.showGate(null, useWird = false, source = "widget")
             }
             // The "Read now" notification after a pause: reads today's wird first, like the pause itself.
-            intent?.data?.scheme == "tilawa" -> viewModel.showGate(null, useWird = true)
+            intent?.data?.scheme == "tilawa" -> viewModel.showGate(null, useWird = true, source = "pause_notification")
         }
     }
 
