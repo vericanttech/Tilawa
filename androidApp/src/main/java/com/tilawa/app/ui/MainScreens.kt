@@ -1,5 +1,6 @@
 package com.tilawa.app.ui
 
+import androidx.compose.ui.semantics.role
 import com.tilawa.app.i18n.trp
 import com.tilawa.app.i18n.tr
 import kotlinx.coroutines.Dispatchers
@@ -377,7 +378,9 @@ fun SurahLibrary(vm: MainViewModel, showTitle: Boolean, onBack: (() -> Unit)? = 
             Modifier.weight(1f).padding(horizontal = 20.dp).clip(RoundedCornerShape(24.dp, 24.dp, 0.dp, 0.dp)).background(T.Surface),
         ) {
             itemsIndexed(surahs, key = { _, s -> s.id }) { index, surah ->
-                SurahRow(surah, vm.state.selectedSurahId == surah.id) {
+                // A surah read before as the main surah shows where it was left; picking it carries on there.
+                val pausedAt = vm.state.surahPlaces[surah.id]?.takeIf { it.chunk > 0 }?.let { surah.chunks.getOrNull(it.chunk)?.ayahIds?.firstOrNull() }
+                SurahRow(surah, vm.state.selectedSurahId == surah.id, pausedAt) {
                     vm.selectSurah(surah.id)
                     onPicked()
                 }
@@ -391,7 +394,7 @@ fun SurahLibrary(vm: MainViewModel, showTitle: Boolean, onBack: (() -> Unit)? = 
 }
 
 @Composable
-private fun SurahRow(surah: Surah, selected: Boolean, onClick: () -> Unit) {
+private fun SurahRow(surah: Surah, selected: Boolean, pausedAt: Int? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.RadioButton, onClick = onClick).semantics { this.selected = selected }
             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -404,7 +407,14 @@ private fun SurahRow(surah: Surah, selected: Boolean, onClick: () -> Unit) {
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(surah.name, color = T.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                tr("library.meta", trp("count.verses", surah.totalVerses), surah.typeLabel, if (selected) tr("library.current") else ""),
+                tr(
+                    "library.meta", trp("count.verses", surah.totalVerses), surah.typeLabel,
+                    when {
+                        selected -> tr("library.current")
+                        pausedAt != null -> tr("library.at_ayah", pausedAt)
+                        else -> ""
+                    },
+                ),
                 color = if (selected) T.Accent else T.Muted, fontSize = 13.sp,
             )
         }
@@ -433,6 +443,7 @@ fun ProgressScreen(vm: MainViewModel) {
             }
         }
         val pageStates = remember(state.readAyahs) { Mushaf.pageStates(state.readAyahs) }
+        var openJuz by remember { mutableStateOf<Int?>(null) }
         Column(
             Modifier.drawWithContent {
                 shareLayer.record { this@drawWithContent.drawContent() }
@@ -441,8 +452,9 @@ fun ProgressScreen(vm: MainViewModel) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             MushafCard(state, pageStates)
-            PageByPageCard(state, pageStates)
+            PageByPageCard(state, pageStates) { openJuz = it }
         }
+        openJuz?.let { juz -> JuzSheet(vm, juz, pageStates) { openJuz = null } }
         var khatmSheet by remember { mutableStateOf(false) }
         if (khatmSheet) KhatmSheet(vm) { khatmSheet = false }
         if (state.khatm != null) KhatmPlanCard(vm) { khatmSheet = true }
@@ -784,7 +796,7 @@ private suspend fun shareProgress(context: android.content.Context, layer: andro
 }
 
 /** Pages finished today: the app's warm streak colour, a little lighter so it reads as a square. */
-private val TodayPage = Color(0xFFC98A3E)
+internal val TodayPage = Color(0xFFC98A3E)
 
 /** The streak as it stands today: it holds through yesterday, so a day isn't lost before it ends. */
 private fun currentStreak(state: AppState): Int {
@@ -892,7 +904,7 @@ private fun MushafCard(state: AppState, pageStates: List<Mushaf.PageState>) {
  * background (no card) so the pages get the full width; each is drawn page-shaped, taller than wide.
  */
 @Composable
-private fun PageByPageCard(state: AppState, pageStates: List<Mushaf.PageState>) {
+private fun PageByPageCard(state: AppState, pageStates: List<Mushaf.PageState>, onJuz: (Int) -> Unit) {
     val today = Mushaf.pagesLitToday(state).toSet()
     val read = pageStates.count { it == Mushaf.PageState.READ }
     val finishedJuz = remember(pageStates) { (1..30).filter { juz -> Mushaf.pagesOfJuz(juz).all { pageStates[it - 1] == Mushaf.PageState.READ } } }
@@ -910,7 +922,7 @@ private fun PageByPageCard(state: AppState, pageStates: List<Mushaf.PageState>) 
         }
         Spacer(Modifier.height(12.dp))
         BoxWithConstraints(
-            Modifier.fillMaxWidth().clearAndSetSemantics {
+            Modifier.fillMaxWidth().semantics {
                 contentDescription = tr("map.desc", read) + if (finishedJuz.isEmpty()) "" else ", " + trp("map.juz_count", finishedJuz.size)
             },
         ) {
@@ -922,6 +934,8 @@ private fun PageByPageCard(state: AppState, pageStates: List<Mushaf.PageState>) 
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
                         .background(if (finished) T.AccentTint else Color.Transparent)
+                        .clickable(role = Role.Button, onClickLabel = tr("khatm.juz", juz)) { onJuz(juz) }
+                        .clearAndSetSemantics { contentDescription = tr("khatm.juz", juz); role = Role.Button }
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -948,6 +962,8 @@ private fun PageByPageCard(state: AppState, pageStates: List<Mushaf.PageState>) 
             MushafLegend(T.Heat[1], tr("map.started"))
             MushafLegend(TodayPage, tr("map.today"))
         }
+        Spacer(Modifier.height(8.dp))
+        Text(tr("map.tap_hint"), color = T.Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
     }
 }
 

@@ -1,5 +1,6 @@
 package com.tilawa.app
 
+import com.tilawa.app.data.SurahPlace
 import com.tilawa.app.i18n.trp
 import com.tilawa.app.i18n.tr
 import android.app.Application
@@ -122,10 +123,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         it.copy(goal = goal, readIn = readIn)
     }
 
+    /** Makes [id] the main surah. The place in the one left is kept, and coming back to a surah carries on there. */
     fun selectSurah(id: Int) {
         if (id == state.selectedSurahId) return
-        update { it.copy(selectedSurahId = id, currentChunkIndex = 0, timesThroughSurah = 0, reviewItems = emptyMap()) }
+        update {
+            val places = it.surahPlaces + (it.selectedSurahId to SurahPlace(it.currentChunkIndex, it.timesThroughSurah, it.reviewItems))
+            val back = places[id] ?: SurahPlace()
+            val chunks = quran.surah(id)?.chunks?.size ?: 1
+            it.copy(
+                selectedSurahId = id,
+                currentChunkIndex = back.chunk.coerceIn(0, (chunks - 1).coerceAtLeast(0)),
+                timesThroughSurah = back.timesThrough,
+                reviewItems = back.reviews,
+                surahPlaces = places - id,
+            )
+        }
     }
+
+    /**
+     * Reads from ayah [index] (its place in the Quran), page after page: a juz or page picked on Progress.
+     * The main surah, wird and khatm stay where they are.
+     */
+    fun readFrom(index: Int, source: String) {
+        readHereFrom = index.coerceIn(0, Mushaf.AYAH_COUNT - 1)
+        showGate(null, wirdId = Mushaf.READ_HERE_ID, source = source)
+    }
+
+    private var readHereFrom = 0
 
     /**
      * Opens a pause. Pauses from a paused app (or its notification) read today's wird first, if one is due;
@@ -152,6 +176,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun kindOf(wirdId: Long?): String = when (wirdId) {
         null -> "main"
         Khatm.SEGMENT_ID -> "khatm"
+        Mushaf.READ_HERE_ID -> "mushaf"
         else -> "wird"
     }
 
@@ -176,6 +201,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** The first page of this pause. */
     fun firstSegment(): Segment? =
         if (gateWirdId == Khatm.SEGMENT_ID) khatmSegment()
+        else if (gateWirdId == Mushaf.READ_HERE_ID) mushafSegment(readHereFrom, Mushaf.READ_HERE_ID)
         else gateWirdId?.let { wirdSegment(it, after = null) } ?: mainSegment(state.currentChunkIndex)
 
     /**
@@ -186,6 +212,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val lastId = after.verses.lastOrNull()?.id ?: 0
         // A khatm carries on through the Mushaf, page after page.
         if (after.wirdId == Khatm.SEGMENT_ID) return khatmSegment(after = Mushaf.index(after.surah.id, lastId))
+        if (after.wirdId == Mushaf.READ_HERE_ID) return mushafSegment(Mushaf.index(after.surah.id, lastId) + 1, Mushaf.READ_HERE_ID)
         if (after.wirdId != null) {
             wirdSegment(after.wirdId, after = lastId)?.let { return it }
             Wird.available(state)
@@ -210,6 +237,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Counts [segment] as read. Returns the surah name if this finished it (a pass, or today's wird). */
     fun recordSegment(segment: Segment): String? {
         update { Mushaf.markRead(it, segment.surah.id, segment.verses.map { v -> v.id }) }
+        if (segment.wirdId == Mushaf.READ_HERE_ID) {
+            // Counts as reading, and moves a khatm on if this is where it was.
+            update { s -> Stats.recordVerses(s, segment.verses.size).copy(khatm = s.khatm?.let { Khatm.record(it, segment.surah.id, segment.verses.map { v -> v.id }) }) }
+            return null
+        }
         if (segment.wirdId == Khatm.SEGMENT_ID) {
             val plan = state.khatm ?: return null
             val moved = Khatm.record(plan, segment.surah.id, segment.verses.map { it.id })
@@ -255,7 +287,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
         val chip = when {
             finished.isNotEmpty() -> tr("done.finished", finished.last())
-            last.wirdId == Khatm.SEGMENT_ID -> last.verses.last().id.let { id ->
+            last.wirdId == Khatm.SEGMENT_ID || last.wirdId == Mushaf.READ_HERE_ID -> last.verses.last().id.let { id ->
                 val page = Mushaf.page(last.surah.id, id)
                 tr("mushaf.page_juz", page, Mushaf.juz(page))
             }
@@ -293,8 +325,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun khatmSegment(after: Int? = null): Segment? {
         val plan = state.khatm?.takeUnless { Khatm.isComplete(it) } ?: return null
-        val start = maxOf(plan.next, (after ?: -1) + 1)
-        if (start >= Mushaf.AYAH_COUNT) return null
+        return mushafSegment(maxOf(plan.next, (after ?: -1) + 1), Khatm.SEGMENT_ID)
+    }
+
+    /** Whole Mushaf pages from ayah [start] (its place in the Quran) until the session length is filled, within one surah. */
+    private fun mushafSegment(start: Int, id: Long): Segment? {
+        if (start !in 0 until Mushaf.AYAH_COUNT) return null
         val from = Mushaf.ref(start)
         val surah = quran.surah(from.surah) ?: return null
         val scale = if (state.goal == ReadingGoal.MEANING) 1.6 else 1.0
@@ -308,7 +344,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             verses += verse
             seconds += verse.durationSeconds * scale
         }
-        return Segment(surah, Khatm.SEGMENT_ID, verses).takeIf { verses.isNotEmpty() }
+        return Segment(surah, id, verses).takeIf { verses.isNotEmpty() }
     }
 
     fun startKhatm(startPage: Int, days: Int) {

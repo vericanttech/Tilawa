@@ -317,7 +317,7 @@ private fun ReadingScreen(vm: MainViewModel) {
         ) {
             // Room for the page thumbnail, so it doesn't cover the first verse.
             if (mushafPage != null) Spacer(Modifier.height(78.dp))
-            if (current.wirdId != null && current.wirdId != Khatm.SEGMENT_ID && verses.firstOrNull()?.id == 1) {
+            if (current.wirdId != null && current.wirdId != Khatm.SEGMENT_ID && current.wirdId != Mushaf.READ_HERE_ID && verses.firstOrNull()?.id == 1) {
                 Text(tr("gate.todays_wird_caps"), color = T.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
                 Spacer(Modifier.height(16.dp))
             }
@@ -357,6 +357,7 @@ private fun ReadingScreen(vm: MainViewModel) {
         val label = when {
             sessionCount > 0 -> trp("done.verses_read", sessionCount)
             current.wirdId == Khatm.SEGMENT_ID -> tr("khatm.title")
+            current.wirdId == Mushaf.READ_HERE_ID -> tr("khatm.juz", Mushaf.juz(Mushaf.page(current.surah.id, verses.firstOrNull()?.id ?: 1)))
             current.wirdId != null -> tr("gate.todays_wird")
             canClose -> tr("gate.reading")
             else -> tr("gate.moment")

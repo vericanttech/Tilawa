@@ -4,6 +4,9 @@ package com.tilawa.app.data
 object Mushaf {
     const val PAGE_COUNT = 604
 
+    /** Segment id for reading from a juz or page picked on Progress: outside the main surah, wird and khatm. */
+    const val READ_HERE_ID = -2L
+
     data class Ref(val surah: Int, val ayah: Int) : Comparable<Ref> {
         override fun compareTo(other: Ref): Int = compareValuesBy(this, other, { it.surah }, { it.ayah })
     }
@@ -186,6 +189,24 @@ object Mushaf {
         val last = if (juz == 30) PAGE_COUNT else page(next.surah, next.ayah) - 1
         return firstPage..maxOf(last, firstPage)
     }
+
+    /** The ayahs of a juz, as places in the whole Quran. */
+    fun juzIndices(juz: Int): IntRange {
+        val a = start(juzStarts, juz - 1)
+        val b = start(juzStarts, juz)
+        return index(a.surah, a.ayah) until index(b.surah, b.ayah)
+    }
+
+    /** The surahs in a juz, each with its first ayah inside the juz. */
+    fun surahsIn(juz: Int): List<Ref> {
+        val range = juzIndices(juz)
+        val first = ref(range.first)
+        val last = ref(range.last)
+        return (first.surah..last.surah).map { Ref(it, if (it == first.surah) first.ayah else 1) }
+    }
+
+    /** The first ayah in [range] not read yet, or null when all are read. */
+    fun firstUnread(readAyahs: ByteArray, range: IntRange): Int? = range.firstOrNull { !readAyahs.isRead(it) }
 
     enum class PageState { UNREAD, PARTIAL, READ }
 

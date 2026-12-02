@@ -188,6 +188,13 @@ data class WirdItem(
     }
 }
 
+/** Where the person was in a surah they switched away from, so coming back carries on from there. */
+data class SurahPlace(
+    val chunk: Int = 0,
+    val timesThrough: Int = 0,
+    val reviews: Map<Int, ReviewItem> = emptyMap(),
+)
+
 /** How far into a wird surah the person got on [day] (highest ayah read). */
 data class WirdProgress(val day: Long, val upTo: Int)
 
@@ -212,6 +219,8 @@ data class AppState(
     val showMeaning: Boolean = true,
     val lockDelay: LockDelay = LockDelay.FIFTEEN_MINUTES,
     val timesThroughSurah: Int = 0,
+    /** The place in each other surah read as the main surah before (the current one is above). */
+    val surahPlaces: Map<Int, SurahPlace> = emptyMap(),
     val surahsCompleted: Int = 0,
     val reviewItems: Map<Int, ReviewItem> = emptyMap(),
     val totalReviews: Int = 0,

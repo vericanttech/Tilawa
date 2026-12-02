@@ -32,6 +32,7 @@ class StateStore(context: Context) {
             showTransliteration = prefs.getBoolean("showTransliteration", true),
             lockDelay = prefs.enum("lockDelay", LockDelay.FIFTEEN_MINUTES),
             timesThroughSurah = prefs.getInt("timesThroughSurah", 0),
+            surahPlaces = decodePlaces(prefs.getString("surahPlaces", null)),
             surahsCompleted = prefs.getInt("surahsCompleted", 0),
             reviewItems = decodeReviews(prefs.getString("reviewItems", null)),
             totalReviews = prefs.getInt("totalReviews", 0),
@@ -74,6 +75,7 @@ class StateStore(context: Context) {
             .putBoolean("showTransliteration", state.showTransliteration)
             .putString("lockDelay", state.lockDelay.name)
             .putInt("timesThroughSurah", state.timesThroughSurah)
+            .putString("surahPlaces", encodePlaces(state.surahPlaces))
             .putInt("surahsCompleted", state.surahsCompleted)
             .putString("reviewItems", encodeReviews(state.reviewItems))
             .putInt("totalReviews", state.totalReviews)
@@ -103,6 +105,7 @@ class StateStore(context: Context) {
         streakDays = 0,
         longestStreak = 0,
         timesThroughSurah = 0,
+        surahPlaces = emptyMap(),
         surahsCompleted = 0,
         reviewItems = emptyMap(),
         totalReviews = 0,
@@ -140,6 +143,20 @@ class StateStore(context: Context) {
         json.keys().asSequence().associate { key ->
             val o = json.getJSONObject(key)
             key.toInt() to ReviewItem(o.optInt("stage"), o.optLong("dueAt"), o.optInt("times"))
+        }
+    }.getOrDefault(emptyMap())
+
+    private fun encodePlaces(places: Map<Int, SurahPlace>): String = JSONObject().apply {
+        places.forEach { (id, p) ->
+            put(id.toString(), JSONObject().put("chunk", p.chunk).put("times", p.timesThrough).put("reviews", JSONObject(encodeReviews(p.reviews))))
+        }
+    }.toString()
+
+    private fun decodePlaces(raw: String?): Map<Int, SurahPlace> = runCatching {
+        val json = JSONObject(raw ?: return emptyMap())
+        json.keys().asSequence().associate { key ->
+            val o = json.getJSONObject(key)
+            key.toInt() to SurahPlace(o.optInt("chunk"), o.optInt("times"), decodeReviews(o.optJSONObject("reviews")?.toString()))
         }
     }.getOrDefault(emptyMap())
 
