@@ -177,12 +177,16 @@
 "howfar.up_to" = "Jusqu’au verset";
 "howfar.up_to_n" = "Jusqu’au verset %1$ld";
 "juz.again" = "Relire ce juz";
+"juz.all_pages" = "Toutes les pages";
 "juz.continue" = "Continuer à la page %1$ld";
 "juz.from_ayah" = "À partir du verset %1$ld";
+"juz.mark_read" = "J’ai lu cette page";
 "juz.note" = "Lire ici ne change pas votre position dans %1$@.";
 "juz.page" = "Page %1$ld";
+"juz.page_marked" = "Page %1$ld lue";
 "juz.pages_read" = "%1$ld pages lues sur %2$ld";
 "juz.pick_page" = "Touchez une page pour lire à partir de là.";
+"juz.reader_note" = "Lisez ici à votre rythme. « J’ai lu cette page » l’allume sur la carte et passe à la suivante.";
 "juz.start" = "Commencer à la page %1$ld";
 "juz.surahs" = "Sourates de ce juz";
 "khatm.by" = "Khatm · d’ici le %1$@";

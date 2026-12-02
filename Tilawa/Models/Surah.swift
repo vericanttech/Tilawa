@@ -302,6 +302,15 @@ extension Mushaf {
         return range.first { !($0 >> 3 < bytes.count && bytes[$0 >> 3] & (1 << UInt8($0 & 7)) != 0) }
     }
 
+    /// Where to carry on in `range`: the first unread ayah after the last one read, else the first unread.
+    static func nextUnread(_ readAyahs: Data, in range: Range<Int>) -> Int? {
+        let bytes = [UInt8](readAyahs)
+        guard let last = range.last(where: { $0 >> 3 < bytes.count && bytes[$0 >> 3] & (1 << UInt8($0 & 7)) != 0 }) else {
+            return firstUnread(readAyahs, in: range)
+        }
+        return firstUnread(readAyahs, in: (last + 1)..<range.upperBound) ?? firstUnread(readAyahs, in: range)
+    }
+
     enum PageState { case unread, partial, read }
 
     /// How much of each page (1...604, at [page - 1]) has been read.

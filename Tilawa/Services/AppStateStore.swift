@@ -143,6 +143,23 @@ final class AppStateStore: ObservableObject {
     /// Where the open "read here" pause started (see `GateWird.mushaf`).
     private var readHereFrom = 0
 
+    /// Counts a whole Mushaf page as read, from the page reader on Progress: it lights on the map, counts
+    /// toward today and the streak, and moves a khatm on if this is where it was. The main surah stays put.
+    func markPageRead(_ page: Int) {
+        guard (1...Mushaf.pageCount).contains(page) else { return }
+        let refs = Mushaf.indices(onPage: page).map(Mushaf.ref)
+        var updated = state
+        for (surah, ayahs) in Dictionary(grouping: refs, by: \.surah).sorted(by: { $0.key < $1.key }) {
+            let ids = ayahs.map(\.ayah)
+            Mushaf.markRead(surah: surah, ayahs: ids, in: &updated)
+            if let plan = updated.khatm { updated.khatm = Khatm.record(plan, surah: surah, ayahs: ids) }
+        }
+        StatsService.shared.recordVerses(ayahCount: refs.count, state: &updated)
+        state = updated
+        Analytics.track(AnalyticsEvent.sessionDone, ["source": "juz", "kind": "mushaf_page", "verses": refs.count, "pages": 1])
+        rescheduleReminders()
+    }
+
     /// Set just before a pause opens; back to `.auto` once it closes.
     @Published var gateWird: GateWird = .auto
 

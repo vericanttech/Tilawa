@@ -177,12 +177,16 @@
 "howfar.up_to" = "Up to ayah";
 "howfar.up_to_n" = "Up to ayah %1$ld";
 "juz.again" = "Read this juz again";
+"juz.all_pages" = "All pages";
 "juz.continue" = "Continue at page %1$ld";
 "juz.from_ayah" = "From ayah %1$ld";
+"juz.mark_read" = "I read this page";
 "juz.note" = "Reading here leaves your place in %1$@ as it is.";
 "juz.page" = "Page %1$ld";
+"juz.page_marked" = "Page %1$ld read";
 "juz.pages_read" = "%1$ld of %2$ld pages read";
 "juz.pick_page" = "Tap a page to read from there.";
+"juz.reader_note" = "Read here at your own pace. “I read this page” lights it on the map and turns to the next one.";
 "juz.start" = "Start at page %1$ld";
 "juz.surahs" = "Surahs in this juz";
 "khatm.by" = "Khatm · by %1$@";

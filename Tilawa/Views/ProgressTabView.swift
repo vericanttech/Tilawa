@@ -12,8 +12,6 @@ struct ProgressTabView: View {
     @State private var showingKhatmSheet = false
     /// The juz whose sheet is open.
     @State private var openJuz: OpenJuz?
-    /// Where to start reading once the juz sheet has closed (a pause can't open over a sheet).
-    @State private var pendingRead: Int?
 
     /// Pages finished today: the app's warm streak colour, a little lighter so it reads as a square.
     private static let todayPage = Color(red: 201 / 255, green: 138 / 255, blue: 62 / 255)
@@ -62,22 +60,9 @@ struct ProgressTabView: View {
                 .ignoresSafeArea()
         }
         .sheet(isPresented: $showingKhatmSheet) { KhatmSheet(appState: appState) }
-        .sheet(item: $openJuz, onDismiss: startPendingRead) { open in
-            JuzSheet(appState: appState, juz: open.id, states: states, todayColor: Self.todayPage) { start in
-                pendingRead = start
-                openJuz = nil
-            }
+        .sheet(item: $openJuz) { open in
+            JuzSheet(appState: appState, juz: open.id, todayColor: Self.todayPage)
         }
-    }
-
-    private func startPendingRead() {
-        guard let start = pendingRead else { return }
-        pendingRead = nil
-        appState.gateWird = .mushaf(start)
-        Analytics.nextSource = "juz"
-        let shield = ShieldService.shared
-        shield.userRequestedReadingGate = true
-        shield.skipGateAfterAddingApps = false
     }
 
     /// The Mushaf card and the page map as a picture: on the app's background with a margin, and "Tilawa"
@@ -683,24 +668,41 @@ struct KhatmSheet: View {
 /// A juz picked on the Progress map (for `.sheet(item:)`).
 struct OpenJuz: Identifiable { let id: Int }
 
-/// One juz from the Progress map: its pages (tap one to read from there), its surahs, and a button to carry on
-/// at the first page not read yet. Reading here doesn't move the main surah, the wird or the khatm plan back.
+/// One juz from the Progress map: its pages and surahs. Tapping one opens it right here, in the same sheet,
+/// to read page by page; "I read this page" lights it on the map and turns to the next. The main surah, the
+/// wird and the khatm plan don't move back.
 struct JuzSheet: View {
     @ObservedObject var appState: AppStateStore
     let juz: Int
-    let states: [Mushaf.PageState]
     let todayColor: Color
-    /// Reads from an ayah's place in the Quran.
-    let onRead: (Int) -> Void
 
+    /// The page being read, or nil for the juz overview.
+    @State private var reading: Int?
+    /// Shown on the next page after "I read this page".
+    @State private var marked: Int?
     private let quran = QuranService.shared
 
     var body: some View {
+        let states = Mushaf.pageStates(appState.state.readAyahs)
+        Group {
+            if let page = reading {
+                reader(page: page, states: states)
+            } else {
+                overview(states: states)
+            }
+        }
+        .background(DesignTokens.paper.ignoresSafeArea())
+        .presentationDetents([.large])
+    }
+
+    // MARK: Overview
+
+    private func overview(states: [Mushaf.PageState]) -> some View {
         let pages = Array(Mushaf.pages(ofJuz: juz))
         let read = pages.filter { states[$0 - 1] == .read }.count
         let today = Set(Mushaf.pagesLitToday(appState.state))
-        let unread = Mushaf.firstUnread(appState.state.readAyahs, in: Mushaf.indices(ofJuz: juz))
-        ScrollView(showsIndicators: false) {
+        let unread = Mushaf.nextUnread(appState.state.readAyahs, in: Mushaf.indices(ofJuz: juz))
+        return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(tr("khatm.juz", juz))
@@ -712,9 +714,9 @@ struct JuzSheet: View {
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 6) {
                     ForEach(pages, id: \.self) { page in
-                        let style = colors(page: page, today: today)
+                        let style = colors(states[page - 1], today: today.contains(page))
                         Button {
-                            onRead(Mushaf.indices(onPage: page).lowerBound)
+                            open(page)
                         } label: {
                             Text("\(page)")
                                 .font(.system(size: 14, weight: .semibold))
@@ -735,7 +737,7 @@ struct JuzSheet: View {
                         if let surah = quran.surah(id: ref.surah) {
                             if i > 0 { Divider() }
                             Button {
-                                onRead(Mushaf.index(surah: ref.surah, ayah: ref.ayah))
+                                open(Mushaf.page(surah: ref.surah, ayah: ref.ayah))
                             } label: {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
@@ -771,24 +773,144 @@ struct JuzSheet: View {
                     let ref = Mushaf.ref(unread)
                     let page = Mushaf.page(surah: ref.surah, ayah: ref.ayah)
                     let fresh = read == 0 && states[page - 1] == .unread
-                    Button(tr(fresh ? "juz.start" : "juz.continue", page)) { onRead(unread) }
+                    Button(tr(fresh ? "juz.start" : "juz.continue", page)) { open(page) }
                         .buttonStyle(PrimaryButtonStyle(height: 52))
                 } else {
-                    Button(tr("juz.again")) { onRead(Mushaf.indices(ofJuz: juz).lowerBound) }
+                    Button(tr("juz.again")) { open(pages.first ?? 1) }
                         .buttonStyle(SoftButtonStyle(height: 52))
                 }
             }
             .padding(24)
         }
-        .background(DesignTokens.paper.ignoresSafeArea())
-        .presentationDetents([.large])
     }
 
-    private func colors(page: Int, today: Set<Int>) -> (Color, Color) {
-        switch states[page - 1] {
-        case .read: return (today.contains(page) ? todayColor : DesignTokens.accent, DesignTokens.paper)
+    private func open(_ page: Int) {
+        marked = nil
+        reading = page
+    }
+
+    private func colors(_ state: Mushaf.PageState, today: Bool) -> (Color, Color) {
+        switch state {
+        case .read: return (today ? todayColor : DesignTokens.accent, DesignTokens.paper)
         case .partial: return (DesignTokens.heat[1], DesignTokens.ink)
         case .unread: return (DesignTokens.surface, DesignTokens.muted)
         }
+    }
+
+    // MARK: Reading a page
+
+    private struct Run: Identifiable {
+        let id: Int
+        let surah: Surah
+        let verses: [Verse]
+    }
+
+    /// The page's verses, in runs from the same surah.
+    private func runs(page: Int) -> [Run] {
+        var result: [Run] = []
+        for ref in Mushaf.refs(onPage: page, quran: quran) {
+            guard let surah = quran.surah(id: ref.surah), let verse = surah.verses.first(where: { $0.id == ref.ayah }) else { continue }
+            if let last = result.last, last.surah.id == surah.id {
+                result[result.count - 1] = Run(id: last.id, surah: surah, verses: last.verses + [verse])
+            } else {
+                result.append(Run(id: result.count, surah: surah, verses: [verse]))
+            }
+        }
+        return result
+    }
+
+    /// One Mushaf page: the whole page as in the Mushaf, or verse by verse for other readers.
+    private func reader(page: Int, states: [Mushaf.PageState]) -> some View {
+        let isRead = states[page - 1] == .read
+        let note = marked.map { tr("juz.page_marked", $0) } ?? (isRead ? tr("map.read") : nil)
+        return VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                circleButton("arrow.backward", tr("juz.all_pages"), enabled: true) { reading = nil }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("mushaf.page_juz", page, Mushaf.juz(page: page)))
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(DesignTokens.ink)
+                    if let note {
+                        Label(note, systemImage: "checkmark")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(DesignTokens.accent)
+                    }
+                }
+                .padding(.leading, 4)
+                Spacer()
+                circleButton("chevron.backward", tr("mushaf.prev"), enabled: page > 1) { marked = nil; reading = page - 1 }
+                circleButton("chevron.forward", tr("juz.page", page + 1), enabled: page < Mushaf.pageCount) { marked = nil; reading = page + 1 }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 20)
+            .padding(.bottom, 12)
+
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 14) {
+                    ForEach(runs(page: page)) { run in
+                        if run.verses.first?.id == 1 {
+                            Text(run.surah.nameArabic)
+                                .font(DesignTokens.arabic(20))
+                                .foregroundColor(DesignTokens.accent)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(DesignTokens.paperLine, lineWidth: 1))
+                        }
+                        if appState.state.readIn == .arabic {
+                            // As on the Mushaf page: the verses run on, each closed by its number.
+                            Text(run.verses.map { $0.text + " \u{FD3F}" + Mushaf.arabicNumber($0.id) + "\u{FD3E} " }.joined())
+                                .font(DesignTokens.readingArabic(28))
+                                .lineSpacing(12)
+                                .multilineTextAlignment(.center)
+                                .frame(maxWidth: .infinity)
+                                .environment(\.layoutDirection, .rightToLeft)
+                        } else {
+                            ForEach(run.verses, id: \.id) { verse in
+                                VStack(spacing: 12) {
+                                    VerseMark(number: verse.id)
+                                    VerseLines(verse: verse, state: appState.state)
+                                }
+                            }
+                        }
+                    }
+                    Text("\(page)")
+                        .font(.system(size: 12))
+                        .foregroundColor(DesignTokens.muted)
+                    Text(tr("juz.reader_note"))
+                        .font(.system(size: 12))
+                        .foregroundColor(DesignTokens.muted)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
+            }
+            .id(page)
+
+            Button(tr("juz.mark_read")) {
+                appState.markPageRead(page)
+                if page < Mushaf.pageCount {
+                    reading = page + 1
+                    marked = page
+                } else {
+                    reading = nil
+                }
+            }
+            .buttonStyle(PrimaryButtonStyle(height: 52))
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+        }
+    }
+
+    private func circleButton(_ icon: String, _ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundColor(enabled ? DesignTokens.ink : DesignTokens.paperLine)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(enabled ? DesignTokens.surface : DesignTokens.paper))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityLabel(label)
     }
 }
