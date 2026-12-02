@@ -152,6 +152,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var readHereFrom = 0
 
     /**
+     * Counts a whole Mushaf page as read, from the page reader on Progress: it lights on the map, counts
+     * toward today and the streak, and moves a khatm on if this is where it was. The main surah stays put.
+     */
+    fun markPageRead(page: Int) {
+        if (page !in 1..Mushaf.PAGE_COUNT) return
+        val refs = Mushaf.indices(page).map { Mushaf.ref(it) }
+        update { s ->
+            var next = s
+            for ((surah, ayahs) in refs.groupBy { it.surah }) {
+                val ids = ayahs.map { it.ayah }
+                next = Mushaf.markRead(next, surah, ids)
+                next = next.copy(khatm = next.khatm?.let { Khatm.record(it, surah, ids) })
+            }
+            Stats.recordVerses(next, refs.size)
+        }
+        Analytics.track(Events.SESSION_DONE, "source" to "juz", "kind" to "mushaf_page", "verses" to refs.size, "pages" to 1)
+        rescheduleReminders()
+    }
+
+    /**
      * Opens a pause. Pauses from a paused app (or its notification) read today's wird first, if one is due;
      * "Read now" on Today reads the main surah, and a wird card passes its own [wirdId].
      */

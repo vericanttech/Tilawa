@@ -208,6 +208,12 @@ object Mushaf {
     /** The first ayah in [range] not read yet, or null when all are read. */
     fun firstUnread(readAyahs: ByteArray, range: IntRange): Int? = range.firstOrNull { !readAyahs.isRead(it) }
 
+    /** Where to carry on in [range]: the first unread ayah after the last one read, else the first unread. */
+    fun nextUnread(readAyahs: ByteArray, range: IntRange): Int? {
+        val last = range.lastOrNull { readAyahs.isRead(it) } ?: return firstUnread(readAyahs, range)
+        return firstUnread(readAyahs, last + 1..range.last) ?: firstUnread(readAyahs, range)
+    }
+
     enum class PageState { UNREAD, PARTIAL, READ }
 
     private fun ByteArray.isRead(i: Int) = (i shr 3) < size && (this[i shr 3].toInt() and (1 shl (i and 7))) != 0
