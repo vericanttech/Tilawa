@@ -174,6 +174,7 @@ final class StatsService {
         state.timesThroughSurah = 0
         state.surahsCompleted = 0
         state.reviewItems = [:]
+        state.surahPlaces = [:]
         state.totalReviews = 0
         state.dailyAyahs = [:]
         state.wirdProgress = [:]

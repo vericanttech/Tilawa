@@ -211,6 +211,13 @@ struct WirdProgress: Codable, Equatable {
     var upTo: Int
 }
 
+/// Where the person was in a surah they switched away from, so coming back carries on from there.
+struct SurahPlace: Codable, Equatable {
+    var chunk: Int = 0
+    var timesThrough: Int = 0
+    var reviews: [Int: ReviewItem] = [:]
+}
+
 struct AppState: Codable {
     var selectedSurahId: Int = 67        // Al-Mulk default
     var currentChunkIndex: Int = 0
@@ -235,6 +242,8 @@ struct AppState: Codable {
     var readIn: ReadIn = .arabic
     /// Completed passes through the selected surah (familiar / meaning goals).
     var timesThroughSurah: Int = 0
+    /// The place in each other surah read as the main surah before (the current one is above).
+    var surahPlaces: [Int: SurahPlace] = [:]
     var surahsCompleted: Int = 0
     /// Muraja'ah memory per ayah of the selected surah, keyed by ayah number.
     var reviewItems: [Int: ReviewItem] = [:]
@@ -271,7 +280,7 @@ struct AppState: Codable {
         case selectedSurahId, currentChunkIndex, totalAyahsRead, todayAyahsRead, lastReadDate,
              streakDays, longestStreak, isFirstLaunch, language, readingSessionLength, showTransliteration,
              hasCompletedOnboarding, goal, readIn, showArabic, showMeaning,
-             timesThroughSurah, surahsCompleted,
+             timesThroughSurah, surahPlaces, surahsCompleted,
              reviewItems, totalReviews, dailyAyahs,
              wird, wirdProgress, wirdsCompleted, khatm, khatmsCompleted, isPro,
              readAyahs, pagesLitToday, pagesLitDay, readAyahsSeeded,
@@ -308,6 +317,7 @@ struct AppState: Codable {
         showArabic = try c.decodeIfPresent(Bool.self, forKey: .showArabic) ?? true
         showMeaning = try c.decodeIfPresent(Bool.self, forKey: .showMeaning) ?? true
         timesThroughSurah = try c.decodeIfPresent(Int.self, forKey: .timesThroughSurah) ?? 0
+        surahPlaces = try c.decodeIfPresent([Int: SurahPlace].self, forKey: .surahPlaces) ?? [:]
         surahsCompleted = try c.decodeIfPresent(Int.self, forKey: .surahsCompleted) ?? 0
         reviewItems = try c.decodeIfPresent([Int: ReviewItem].self, forKey: .reviewItems) ?? [:]
         totalReviews = try c.decodeIfPresent(Int.self, forKey: .totalReviews) ?? 0

@@ -10,6 +10,10 @@ struct ProgressTabView: View {
     /// The picture of the Mushaf card and page map, while the share sheet is open.
     @State private var sharing: SharedImage?
     @State private var showingKhatmSheet = false
+    /// The juz whose sheet is open.
+    @State private var openJuz: OpenJuz?
+    /// Where to start reading once the juz sheet has closed (a pause can't open over a sheet).
+    @State private var pendingRead: Int?
 
     /// Pages finished today: the app's warm streak colour, a little lighter so it reads as a square.
     private static let todayPage = Color(red: 201 / 255, green: 138 / 255, blue: 62 / 255)
@@ -58,6 +62,22 @@ struct ProgressTabView: View {
                 .ignoresSafeArea()
         }
         .sheet(isPresented: $showingKhatmSheet) { KhatmSheet(appState: appState) }
+        .sheet(item: $openJuz, onDismiss: startPendingRead) { open in
+            JuzSheet(appState: appState, juz: open.id, states: states, todayColor: Self.todayPage) { start in
+                pendingRead = start
+                openJuz = nil
+            }
+        }
+    }
+
+    private func startPendingRead() {
+        guard let start = pendingRead else { return }
+        pendingRead = nil
+        appState.gateWird = .mushaf(start)
+        Analytics.nextSource = "juz"
+        let shield = ShieldService.shared
+        shield.userRequestedReadingGate = true
+        shield.skipGateAfterAddingApps = false
     }
 
     /// The Mushaf card and the page map as a picture: on the app's background with a margin, and "Tilawa"
@@ -266,9 +286,14 @@ struct ProgressTabView: View {
                     .padding(.horizontal, 4)
                     .padding(.vertical, 2)
                     .background(RoundedRectangle(cornerRadius: 6).fill(finished ? DesignTokens.accentTint : .clear))
+                    .contentShape(Rectangle())
+                    .onTapGesture { openJuz = OpenJuz(id: juz) }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(tr("khatm.juz", juz))
+                    .accessibilityAddTraits(.isButton)
                 }
             }
-            .accessibilityElement(children: .ignore)
+            .accessibilityElement(children: .contain)
             .accessibilityLabel(tr("map.desc", read) + (finishedJuz.isEmpty ? "" : ", " + trp("map.juz_count", finishedJuz.count)))
             HStack(spacing: 14) {
                 legend(DesignTokens.accent, tr("map.read"))
@@ -277,6 +302,10 @@ struct ProgressTabView: View {
             }
             .padding(.leading, 4)
             .accessibilityHidden(true)
+            Text(tr("map.tap_hint"))
+                .font(.system(size: 12))
+                .foregroundColor(DesignTokens.muted)
+                .padding(.leading, 4)
         }
         .padding(.top, 4)
     }
@@ -648,5 +677,118 @@ struct KhatmSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+}
+
+/// A juz picked on the Progress map (for `.sheet(item:)`).
+struct OpenJuz: Identifiable { let id: Int }
+
+/// One juz from the Progress map: its pages (tap one to read from there), its surahs, and a button to carry on
+/// at the first page not read yet. Reading here doesn't move the main surah, the wird or the khatm plan back.
+struct JuzSheet: View {
+    @ObservedObject var appState: AppStateStore
+    let juz: Int
+    let states: [Mushaf.PageState]
+    let todayColor: Color
+    /// Reads from an ayah's place in the Quran.
+    let onRead: (Int) -> Void
+
+    private let quran = QuranService.shared
+
+    var body: some View {
+        let pages = Array(Mushaf.pages(ofJuz: juz))
+        let read = pages.filter { states[$0 - 1] == .read }.count
+        let today = Set(Mushaf.pagesLitToday(appState.state))
+        let unread = Mushaf.firstUnread(appState.state.readAyahs, in: Mushaf.indices(ofJuz: juz))
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(tr("khatm.juz", juz))
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundColor(DesignTokens.ink)
+                    Text(tr("juz.pages_read", read, pages.count) + " · " + tr("juz.pick_page"))
+                        .font(.system(size: 14))
+                        .foregroundColor(DesignTokens.muted)
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 6) {
+                    ForEach(pages, id: \.self) { page in
+                        let style = colors(page: page, today: today)
+                        Button {
+                            onRead(Mushaf.indices(onPage: page).lowerBound)
+                        } label: {
+                            Text("\(page)")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(style.1)
+                                .frame(maxWidth: .infinity)
+                                .aspectRatio(1.25, contentMode: .fit)
+                                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(style.0))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(tr("juz.page", page))
+                    }
+                }
+                Text(tr("juz.surahs"))
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(DesignTokens.ink)
+                VStack(spacing: 0) {
+                    ForEach(Array(Mushaf.surahs(inJuz: juz).enumerated()), id: \.offset) { i, ref in
+                        if let surah = quran.surah(id: ref.surah) {
+                            if i > 0 { Divider() }
+                            Button {
+                                onRead(Mushaf.index(surah: ref.surah, ayah: ref.ayah))
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("\(surah.id). \(surah.title)")
+                                            .font(.system(size: 15, weight: .semibold))
+                                            .foregroundColor(DesignTokens.ink)
+                                        if ref.ayah > 1 {
+                                            Text(tr("juz.from_ayah", ref.ayah))
+                                                .font(.system(size: 13))
+                                                .foregroundColor(DesignTokens.muted)
+                                        }
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.forward")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundColor(DesignTokens.muted)
+                                }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 12)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(DesignTokens.surface))
+                if let main = quran.surah(id: appState.state.selectedSurahId) {
+                    Text(tr("juz.note", main.title))
+                        .font(.system(size: 13))
+                        .foregroundColor(DesignTokens.muted)
+                }
+                if let unread {
+                    let ref = Mushaf.ref(unread)
+                    let page = Mushaf.page(surah: ref.surah, ayah: ref.ayah)
+                    let fresh = read == 0 && states[page - 1] == .unread
+                    Button(tr(fresh ? "juz.start" : "juz.continue", page)) { onRead(unread) }
+                        .buttonStyle(PrimaryButtonStyle(height: 52))
+                } else {
+                    Button(tr("juz.again")) { onRead(Mushaf.indices(ofJuz: juz).lowerBound) }
+                        .buttonStyle(SoftButtonStyle(height: 52))
+                }
+            }
+            .padding(24)
+        }
+        .background(DesignTokens.paper.ignoresSafeArea())
+        .presentationDetents([.large])
+    }
+
+    private func colors(page: Int, today: Set<Int>) -> (Color, Color) {
+        switch states[page - 1] {
+        case .read: return (today.contains(page) ? todayColor : DesignTokens.accent, DesignTokens.paper)
+        case .partial: return (DesignTokens.heat[1], DesignTokens.ink)
+        case .unread: return (DesignTokens.surface, DesignTokens.muted)
+        }
     }
 }

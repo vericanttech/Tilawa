@@ -192,6 +192,15 @@
 "howfar.title" = "إلى أين وصلت في القراءة؟";
 "howfar.up_to" = "حتى الآية";
 "howfar.up_to_n" = "حتى الآية %1$ld";
+"juz.again" = "اقرأ هذا الجزء مرة أخرى";
+"juz.continue" = "تابع من الصفحة %1$ld";
+"juz.from_ayah" = "من الآية %1$ld";
+"juz.note" = "القراءة هنا لا تغيّر موضعك في %1$@.";
+"juz.page" = "الصفحة %1$ld";
+"juz.pages_read" = "قرأت %1$ld من %2$ld صفحة";
+"juz.pick_page" = "اضغط على صفحة لتقرأ منها.";
+"juz.start" = "ابدأ من الصفحة %1$ld";
+"juz.surahs" = "سور هذا الجزء";
 "khatm.by" = "الختمة · قبل %1$@";
 "khatm.by_date" = "الختم قبل %1$@";
 "khatm.change" = "عدّل ختمتك";
@@ -258,6 +267,7 @@
 "lang.french" = "الفرنسية";
 "library.all" = "كل السور";
 "library.all114" = "الـ114 كلها";
+"library.at_ayah" = " · توقفت عند الآية %1$ld";
 "library.clear" = "امسح البحث";
 "library.current" = " · الحالية";
 "library.meta" = "%1$@ · %2$@%3$@";
@@ -283,6 +293,7 @@
 "map.juz_count.zero" = "لا أجزاء مكتملة";
 "map.read" = "مقروءة";
 "map.started" = "بدأتها";
+"map.tap_hint" = "اضغط على جزء لفتحه والقراءة من أي صفحة.";
 "map.title" = "صفحة صفحة";
 "map.today" = "اليوم";
 "mushaf.fills_in" = "كل صفحة تتمها تمتلئ في الأسفل.";

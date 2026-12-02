@@ -51,12 +51,20 @@ final class AppStateStore: ObservableObject {
         StatsService.shared.recordReview(verseId: verseId, recalled: recalled, state: &state)
     }
 
+    /// Makes `id` the main surah. The place in the one left is kept, and coming back to a surah carries on there.
     func selectSurah(id: Int) {
         guard id != state.selectedSurahId else { return }
-        state.selectedSurahId = id
-        state.currentChunkIndex = 0
-        state.timesThroughSurah = 0
-        state.reviewItems = [:]
+        var updated = state
+        updated.surahPlaces[state.selectedSurahId] = SurahPlace(
+            chunk: state.currentChunkIndex, timesThrough: state.timesThroughSurah, reviews: state.reviewItems
+        )
+        let back = updated.surahPlaces.removeValue(forKey: id) ?? SurahPlace()
+        let chunks = QuranService.shared.surah(id: id)?.chunks.count ?? 1
+        updated.selectedSurahId = id
+        updated.currentChunkIndex = min(max(back.chunk, 0), max(chunks - 1, 0))
+        updated.timesThroughSurah = back.timesThrough
+        updated.reviewItems = back.reviews
+        state = updated
     }
 
     func setGoal(_ goal: ReadingGoal) {
@@ -89,6 +97,7 @@ final class AppStateStore: ObservableObject {
 
     private func kind(_ wirdId: Int?) -> String {
         guard let wirdId else { return "main" }
+        if wirdId == Mushaf.readHereId { return "mushaf" }
         return wirdId == Khatm.segmentId ? "khatm" : "wird"
     }
 
@@ -127,7 +136,12 @@ final class AppStateStore: ObservableObject {
         case item(Int)
         /// The khatm card's Read button.
         case khatm
+        /// A juz or page picked on Progress: read from this ayah (its place in the Quran), page after page.
+        case mushaf(Int)
     }
+
+    /// Where the open "read here" pause started (see `GateWird.mushaf`).
+    private var readHereFrom = 0
 
     /// Set just before a pause opens; back to `.auto` once it closes.
     @Published var gateWird: GateWird = .auto
@@ -138,6 +152,9 @@ final class AppStateStore: ObservableObject {
         case .none: return nil
         case .item(let id): return id
         case .khatm: return Khatm.segmentId
+        case .mushaf(let start):
+            readHereFrom = min(max(start, 0), Mushaf.ayahCount - 1)
+            return Mushaf.readHereId
         case .auto: return Wird.current(state)?.id
         }
     }
@@ -183,6 +200,7 @@ final class AppStateStore: ObservableObject {
     /// The first page of a pause.
     func firstSegment(wirdId: Int?) -> ReadingSegment? {
         if wirdId == Khatm.segmentId { return khatmSegment() }
+        if wirdId == Mushaf.readHereId { return mushafSegment(from: readHereFrom, id: Mushaf.readHereId) }
         if let wirdId, let page = wirdSegment(wirdId, after: nil) { return page }
         return mainSegment(chunkIndex: state.currentChunkIndex)
     }
@@ -195,6 +213,9 @@ final class AppStateStore: ObservableObject {
         // A khatm carries on through the Mushaf, page after page.
         if after.wirdId == Khatm.segmentId {
             return khatmSegment(after: Mushaf.index(surah: after.surah.id, ayah: max(lastId, 1)))
+        }
+        if after.wirdId == Mushaf.readHereId {
+            return mushafSegment(from: Mushaf.index(surah: after.surah.id, ayah: max(lastId, 1)) + 1, id: Mushaf.readHereId)
         }
         if let wirdId = after.wirdId {
             if let page = wirdSegment(wirdId, after: lastId) { return page }
@@ -219,6 +240,16 @@ final class AppStateStore: ObservableObject {
         var marked = state
         Mushaf.markRead(surah: segment.surah.id, ayahs: segment.verses.map(\.id), in: &marked)
         state = marked
+        if segment.wirdId == Mushaf.readHereId {
+            // Counts as reading, and moves a khatm on if this is where it was.
+            var updated = state
+            StatsService.shared.recordVerses(ayahCount: segment.verses.count, state: &updated)
+            if let plan = updated.khatm {
+                updated.khatm = Khatm.record(plan, surah: segment.surah.id, ayahs: segment.verses.map(\.id))
+            }
+            state = updated
+            return nil
+        }
         if segment.wirdId == Khatm.segmentId {
             guard let plan = state.khatm else { return nil }
             let moved = Khatm.record(plan, surah: segment.surah.id, ayahs: segment.verses.map(\.id))
@@ -265,7 +296,7 @@ final class AppStateStore: ObservableObject {
         let chip: String
         if let name = finished.last {
             chip = tr("done.finished", name)
-        } else if last.wirdId == Khatm.segmentId {
+        } else if last.wirdId == Khatm.segmentId || last.wirdId == Mushaf.readHereId {
             let page = Mushaf.page(surah: last.surah.id, ayah: lastVerse.id)
             chip = tr("mushaf.page_juz", page, Mushaf.juz(page: page))
         } else if let wirdId = last.wirdId {
@@ -299,8 +330,12 @@ final class AppStateStore: ObservableObject {
     /// the session length is filled, within one surah (the next surah is the next page of reading).
     private func khatmSegment(after: Int? = nil) -> ReadingSegment? {
         guard let plan = state.khatm, !Khatm.isComplete(plan) else { return nil }
-        let start = max(plan.next, (after ?? -1) + 1)
-        guard start < Mushaf.ayahCount else { return nil }
+        return mushafSegment(from: max(plan.next, (after ?? -1) + 1), id: Khatm.segmentId)
+    }
+
+    /// Whole Mushaf pages from place `start` until the session length is filled, within one surah.
+    private func mushafSegment(from start: Int, id: Int) -> ReadingSegment? {
+        guard (0..<Mushaf.ayahCount).contains(start) else { return nil }
         let from = Mushaf.ref(start)
         guard let surah = quran.surah(id: from.surah) else { return nil }
         let scale = state.goal == .meaning ? 1.6 : 1.0
@@ -314,7 +349,7 @@ final class AppStateStore: ObservableObject {
             verses.append(verse)
             seconds += Double(verse.durationSeconds) * scale
         }
-        return verses.isEmpty ? nil : ReadingSegment(surah: surah, wirdId: Khatm.segmentId, verses: verses)
+        return verses.isEmpty ? nil : ReadingSegment(surah: surah, wirdId: id, verses: verses)
     }
 
     // MARK: - Khatm

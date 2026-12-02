@@ -176,6 +176,15 @@
 "howfar.title" = "Jusqu’où avez-vous lu ?";
 "howfar.up_to" = "Jusqu’au verset";
 "howfar.up_to_n" = "Jusqu’au verset %1$ld";
+"juz.again" = "Relire ce juz";
+"juz.continue" = "Continuer à la page %1$ld";
+"juz.from_ayah" = "À partir du verset %1$ld";
+"juz.note" = "Lire ici ne change pas votre position dans %1$@.";
+"juz.page" = "Page %1$ld";
+"juz.pages_read" = "%1$ld pages lues sur %2$ld";
+"juz.pick_page" = "Touchez une page pour lire à partir de là.";
+"juz.start" = "Commencer à la page %1$ld";
+"juz.surahs" = "Sourates de ce juz";
 "khatm.by" = "Khatm · d’ici le %1$@";
 "khatm.by_date" = "Terminer d’ici le %1$@";
 "khatm.change" = "Modifier votre khatm";
@@ -222,6 +231,7 @@
 "lang.french" = "Français";
 "library.all" = "Toutes les sourates";
 "library.all114" = "Les 114";
+"library.at_ayah" = " · En pause au verset %1$ld";
 "library.clear" = "Effacer la recherche";
 "library.current" = " · Actuelle";
 "library.meta" = "%1$@ · %2$@%3$@";
@@ -243,6 +253,7 @@
 "map.juz_count.other" = "%1$ld juz terminés";
 "map.read" = "Lue";
 "map.started" = "Commencée";
+"map.tap_hint" = "Touchez un juz pour l’ouvrir et lire à partir de n’importe quelle page.";
 "map.title" = "Page par page";
 "map.today" = "Aujourd’hui";
 "mushaf.fills_in" = "Chaque page terminée se remplit ci-dessous.";

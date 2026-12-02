@@ -176,6 +176,15 @@
 "howfar.title" = "How far did you read?";
 "howfar.up_to" = "Up to ayah";
 "howfar.up_to_n" = "Up to ayah %1$ld";
+"juz.again" = "Read this juz again";
+"juz.continue" = "Continue at page %1$ld";
+"juz.from_ayah" = "From ayah %1$ld";
+"juz.note" = "Reading here leaves your place in %1$@ as it is.";
+"juz.page" = "Page %1$ld";
+"juz.pages_read" = "%1$ld of %2$ld pages read";
+"juz.pick_page" = "Tap a page to read from there.";
+"juz.start" = "Start at page %1$ld";
+"juz.surahs" = "Surahs in this juz";
 "khatm.by" = "Khatm · by %1$@";
 "khatm.by_date" = "Finish by %1$@";
 "khatm.change" = "Change your khatm";
@@ -222,6 +231,7 @@
 "lang.french" = "French";
 "library.all" = "All surahs";
 "library.all114" = "All 114";
+"library.at_ayah" = " · Paused at ayah %1$ld";
 "library.clear" = "Clear search";
 "library.current" = " · Current";
 "library.meta" = "%1$@ · %2$@%3$@";
@@ -243,6 +253,7 @@
 "map.juz_count.other" = "%1$ld juz complete";
 "map.read" = "Read";
 "map.started" = "Started";
+"map.tap_hint" = "Tap a juz to open it and read from any page.";
 "map.title" = "Page by page";
 "map.today" = "Today";
 "mushaf.fills_in" = "Each page you finish fills in below.";

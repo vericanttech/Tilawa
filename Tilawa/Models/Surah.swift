@@ -279,6 +279,29 @@ extension Mushaf {
         return page(surah: first.surah, ayah: first.ayah)...max(last, page(surah: first.surah, ayah: first.ayah))
     }
 
+    /// Marks reading from a juz or page picked on Progress in `ReadingSegment.wirdId`: outside the main
+    /// surah, the wird and the khatm.
+    static let readHereId = -2
+
+    /// The ayahs of a juz, as places in the whole Quran.
+    static func indices(ofJuz juz: Int) -> Range<Int> {
+        let a = start(juzStarts, juz - 1), b = start(juzStarts, juz)
+        return index(surah: a.surah, ayah: a.ayah)..<index(surah: b.surah, ayah: b.ayah)
+    }
+
+    /// The surahs in a juz, each with its first ayah inside the juz.
+    static func surahs(inJuz juz: Int) -> [Ref] {
+        let range = indices(ofJuz: juz)
+        let first = ref(range.lowerBound), last = ref(range.upperBound - 1)
+        return (first.surah...last.surah).map { Ref(surah: $0, ayah: $0 == first.surah ? first.ayah : 1) }
+    }
+
+    /// The first ayah in `range` not read yet, or nil when all are read.
+    static func firstUnread(_ readAyahs: Data, in range: Range<Int>) -> Int? {
+        let bytes = [UInt8](readAyahs)
+        return range.first { !($0 >> 3 < bytes.count && bytes[$0 >> 3] & (1 << UInt8($0 & 7)) != 0) }
+    }
+
     enum PageState { case unread, partial, read }
 
     /// How much of each page (1...604, at [page - 1]) has been read.

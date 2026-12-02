@@ -116,6 +116,14 @@ struct SurahLibraryView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
+    /// " · Current", or where a surah read before was left (picking it carries on there).
+    private func placeNote(_ surah: Surah, selected: Bool) -> String {
+        if selected { return tr("library.current") }
+        guard let place = appState.state.surahPlaces[surah.id], place.chunk > 0,
+              place.chunk < surah.chunks.count, let ayah = surah.chunks[place.chunk].ayahIds.first else { return "" }
+        return tr("library.at_ayah", ayah)
+    }
+
     private func row(_ surah: Surah) -> some View {
         let selected = appState.state.selectedSurahId == surah.id
         return Button {
@@ -133,7 +141,7 @@ struct SurahLibraryView: View {
                     Text(surah.name)
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundColor(DesignTokens.ink)
-                    Text(tr("library.meta", trp("count.verses", surah.totalVerses), tr(surah.type.lowercased() == "medinan" ? "surah.medinan" : "surah.meccan"), selected ? tr("library.current") : ""))
+                    Text(tr("library.meta", trp("count.verses", surah.totalVerses), tr(surah.type.lowercased() == "medinan" ? "surah.medinan" : "surah.meccan"), placeNote(surah, selected: selected)))
                         .font(DesignTokens.caption)
                         .foregroundColor(selected ? DesignTokens.accent : DesignTokens.muted)
                 }

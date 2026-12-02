@@ -124,7 +124,7 @@ struct ReadingView: View {
                         Color.clear.frame(height: 0).id("top")
                         // Room for the page thumbnail, so it doesn't cover the first verse.
                         Color.clear.frame(height: mushafPage == nil ? 0 : 78)
-                        if let id = page?.wirdId, id != Khatm.segmentId, verses.first?.id == 1 {
+                        if let id = page?.wirdId, id != Khatm.segmentId, id != Mushaf.readHereId, verses.first?.id == 1 {
                             Text(tr("gate.todays_wird_caps"))
                                 .font(.system(size: 11, weight: .semibold))
                                 .tracking(1.5)
@@ -263,6 +263,9 @@ struct ReadingView: View {
     private var barLabel: String {
         if sessionCount > 0 { return trp("done.verses_read", sessionCount) }
         if page?.wirdId == Khatm.segmentId { return tr("khatm.title") }
+        if let page, page.wirdId == Mushaf.readHereId {
+            return tr("khatm.juz", Mushaf.juz(page: Mushaf.page(surah: page.surah.id, ayah: page.verses.first?.id ?? 1)))
+        }
         return page?.wirdId != nil ? tr("gate.todays_wird") : tr("gate.moment")
     }
 
