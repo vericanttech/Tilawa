@@ -97,6 +97,121 @@ struct VerseRecitationButton: View {
     }
 }
 
+/// Who recites: one card per reciter with a sample to hear, the chosen one ticked.
+struct ReciterSheet: View {
+    @ObservedObject private var player = RecitationPlayer.shared
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(tr("reciter.title"))
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundColor(DesignTokens.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text(tr("reciter.hint"))
+                    .font(.system(size: 14))
+                    .foregroundColor(DesignTokens.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if player.failed { RecitationError().padding(.horizontal, -20) }
+                ForEach(Reciter.all) { reciter in
+                    ReciterCard(player: player, reciter: reciter)
+                }
+            }
+            .padding(20)
+        }
+        .background(DesignTokens.paper.ignoresSafeArea())
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .onDisappear { if player.previewing != nil { player.stop() } }
+    }
+}
+
+private struct ReciterCard: View {
+    @ObservedObject var player: RecitationPlayer
+    let reciter: Reciter
+
+    var body: some View {
+        let chosen = player.reciter == reciter
+        let playing = player.previewing == reciter && player.wantsPlayback
+        HStack(spacing: 8) {
+            Button { player.choose(reciter) } label: {
+                HStack(spacing: 12) {
+                    ReciterAvatar(reciter: reciter, size: 56)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(reciter.nameArabic)
+                            .font(DesignTokens.arabic(20))
+                            .foregroundColor(DesignTokens.ink)
+                            .lineLimit(1)
+                        Text(reciter.name)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(DesignTokens.ink)
+                            .lineLimit(2)
+                        HStack(spacing: 6) {
+                            if chosen {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 12, weight: .bold))
+                            }
+                            Text(chosen ? tr("reciter.selected") + " · " + reciter.details : reciter.details)
+                                .font(.system(size: 13))
+                                .lineLimit(1)
+                        }
+                        .foregroundColor(chosen ? DesignTokens.accent : DesignTokens.muted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(chosen ? [.isSelected] : [])
+
+            Button { player.togglePreview(reciter) } label: {
+                Image(systemName: playing ? "pause.fill" : "play.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(DesignTokens.accent)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(DesignTokens.accentTint))
+                    .frame(width: 48, height: 48)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(playing ? tr("reciter.stop_sample") : tr("reciter.sample", reciter.name))
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 4)
+        .padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(DesignTokens.surface))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(chosen ? DesignTokens.accent : DesignTokens.hairline, lineWidth: chosen ? 2 : 1)
+        )
+    }
+}
+
+/// The reciter's photo when the app has one (asset `reciter-<id>`), else the first letter of the Arabic name.
+struct ReciterAvatar: View {
+    let reciter: Reciter
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            if let photo = UIImage(named: "reciter-\(reciter.id)") {
+                Image(uiImage: photo)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Text(String(reciter.nameArabic.prefix(1)))
+                    .font(DesignTokens.arabic(size * 0.42))
+                    .foregroundColor(DesignTokens.accent)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(DesignTokens.accentTint)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
+    }
+}
+
 struct RecitationError: View {
     var body: some View {
         Label(tr("audio.unavailable"), systemImage: "exclamationmark.circle")

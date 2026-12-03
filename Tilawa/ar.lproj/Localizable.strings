@@ -79,6 +79,7 @@
 "aa.meaning" = "المعنى";
 "aa.meaning_detail" = "الترجمة الإنجليزية";
 "aa.read_in" = "اقرأ بـ";
+"aa.recitation" = "التلاوة";
 "aa.translit" = "النطق اللاتيني";
 "aa.translit_detail" = "طريقة النطق بالحروف اللاتينية";
 "about.english" = "المعاني بالإنجليزية";
@@ -97,6 +98,19 @@
 "apps.search" = "ابحث عن تطبيق";
 "apps.selected" = "المحدد: %1$ld";
 "apps.title" = "تطبيقات للإيقاف المؤقت";
+"audio.credit" = "تلاوة القرآن";
+"audio.follow_ayah" = "انتقل إلى الآية الحالية وتابع التلاوة";
+"audio.listen_ayah" = "استمع إلى الآية %1$@";
+"audio.listen_page" = "استمع إلى هذه الصفحة";
+"audio.minimize" = "صغّر مشغّل التلاوة";
+"audio.next_ayah" = "الآية التالية";
+"audio.open_player" = "افتح مشغّل التلاوة";
+"audio.pause" = "أوقف التلاوة مؤقتًا";
+"audio.pause_ayah" = "أوقف تلاوة الآية %1$@ مؤقتًا";
+"audio.player_title" = "التلاوة";
+"audio.previous_ayah" = "الآية السابقة";
+"audio.resume" = "شغّل التلاوة";
+"audio.unavailable" = "تعذّر تشغيل التلاوة. تحقّق من اتصالك وحاول مرة أخرى.";
 "common.back" = "رجوع";
 "common.cancel" = "إلغاء";
 "common.choose" = "اختر";
@@ -117,6 +131,9 @@
 "count.verses.other" = "%1$ld آية";
 "count.verses.two" = "آيتان";
 "count.verses.zero" = "لا آيات";
+"country.egypt" = "مصر";
+"country.kuwait" = "الكويت";
+"country.saudi" = "السعودية";
 "done.app_open" = "%1$@ مفتوح.";
 "done.app_open_for" = "%1$@ مفتوح لمدة %2$@.";
 "done.ayah_due" = "الآية %1$ld · %2$@";
@@ -409,6 +426,11 @@
 "recall.stage3" = "استحضر الآية كاملة ثم تحقق.";
 "recall.tap_check" = "اضغط للتحقق";
 "recall.this_verse" = "استحضر هذه الآية";
+"reciter.hint" = "اضغط على زر التشغيل لتسمع مقطعًا. يُستخدم اختيارك في كل مكان تستمع فيه داخل تلاوة.";
+"reciter.sample" = "استمع إلى مقطع من تلاوة %1$@";
+"reciter.selected" = "المختار";
+"reciter.stop_sample" = "أوقف المقطع";
+"reciter.title" = "اختر القارئ";
 "ref.ayah" = "الآية %1$@";
 "ref.ayahs" = "الآيات %1$@";
 "remind.between" = "بين";
@@ -470,6 +492,7 @@
 "settings.read_in" = "اقرأ بـ";
 "settings.reading" = "القراءة";
 "settings.reading_reminders" = "تذكيرات القراءة";
+"settings.reciter" = "القارئ";
 "settings.reminders" = "التذكيرات";
 "settings.reminders_detail" = "بضع آيات كل بضع ساعات.";
 "settings.reset" = "إعادة ضبط تقدّم القراءة";
@@ -514,6 +537,8 @@
 "streak.days.other" = "%1$ld يوم متتالٍ";
 "streak.days.two" = "يومان متتاليان";
 "streak.days.zero" = "لا أيام متتالية";
+"style.mujawwad" = "مجوّد";
+"style.murattal" = "مرتّل";
 "surah.meccan" = "مكية";
 "surah.medinan" = "مدنية";
 "tab.progress" = "التقدّم";
@@ -607,17 +632,3 @@
 "wird.when" = "متى تقرؤها؟";
 "wird.with_hint" = "تمرّ به تذكيراتك المعتادة في أيامه.";
 "wird.with_reminders" = "مع تذكيراتي";
-
-"audio.listen_ayah" = "استمع إلى الآية %1$@";
-"audio.pause_ayah" = "أوقف تلاوة الآية %1$@ مؤقتًا";
-"audio.listen_page" = "استمع إلى هذه الصفحة";
-"audio.pause" = "أوقف التلاوة مؤقتًا";
-"audio.unavailable" = "تعذّر تشغيل التلاوة. تحقّق من اتصالك وحاول مرة أخرى.";
-"audio.credit" = "تلاوة القرآن";
-"audio.player_title" = "التلاوة";
-"audio.open_player" = "افتح مشغّل التلاوة";
-"audio.minimize" = "صغّر مشغّل التلاوة";
-"audio.resume" = "شغّل التلاوة";
-"audio.follow_ayah" = "انتقل إلى الآية الحالية وتابع التلاوة";
-"audio.previous_ayah" = "الآية السابقة";
-"audio.next_ayah" = "الآية التالية";

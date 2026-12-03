@@ -13,6 +13,8 @@ struct SettingsView: View {
     private enum Fold { case wird, khatm, reading, reminders }
     @State private var openFold: Fold?
     @State private var showingKhatmSheet = false
+    @State private var showingReciters = false
+    @ObservedObject private var recitation = RecitationPlayer.shared
     @State private var shareUsage = Analytics.enabled
     @State private var noMailApp = false
     /// The wird sheet: nil = closed; `.some(nil)` = adding; `.some(item)` = editing it.
@@ -65,6 +67,7 @@ struct SettingsView: View {
             WirdEditorSheet(appState: appState, editing: target.item)
         }
         .sheet(isPresented: $showingKhatmSheet) { KhatmSheet(appState: appState) }
+        .sheet(isPresented: $showingReciters) { ReciterSheet() }
         .confirmationDialog(Localization.L("settings.reset_confirm_title", lang), isPresented: $showResetConfirmation, titleVisibility: .visible) {
             Button(role: .destructive) {
                 StatsService.shared.resetProgress()
@@ -270,11 +273,38 @@ struct SettingsView: View {
                 Rectangle().fill(DesignTokens.cardBorder).frame(height: 1)
                 readInRows
                 Rectangle().fill(DesignTokens.cardBorder).frame(height: 1)
+                reciterRow
+                Rectangle().fill(DesignTokens.cardBorder).frame(height: 1)
                 readingSessionRow
             }
             .background(DesignTokens.cardBackground)
             .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusLg))
         }
+    }
+
+    /// "Reciter", with who it is now; opens the picker.
+    private var reciterRow: some View {
+        let reciter = recitation.reciter
+        return Button { showingReciters = true } label: {
+            HStack(spacing: DesignTokens.spacingM) {
+                ReciterAvatar(reciter: reciter, size: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("settings.reciter"))
+                        .font(.system(size: 17))
+                        .foregroundColor(DesignTokens.primaryText)
+                    Text(([reciter.name] + (reciter.style.map { [tr($0)] } ?? [])).joined(separator: " · "))
+                        .font(.system(size: 13))
+                        .foregroundColor(DesignTokens.muted)
+                }
+                Spacer()
+                Image(systemName: "chevron.forward")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(DesignTokens.muted)
+            }
+            .padding(DesignTokens.spacingL)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var goalRow: some View {
@@ -769,7 +799,7 @@ struct SettingsView: View {
                     )
                     attributionLink(
                         "audio.credit",
-                        credit: "\(RecitationPlayer.reciter) · Quran Foundation",
+                        credit: "\(RecitationPlayer.shared.reciter.name) · Quran Foundation",
                         destination: URL(string: "https://quran.foundation")!
                     )
                 }

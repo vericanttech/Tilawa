@@ -79,6 +79,7 @@
 "aa.meaning" = "Sens";
 "aa.meaning_detail" = "La traduction anglaise";
 "aa.read_in" = "Lire en";
+"aa.recitation" = "Récitation";
 "aa.translit" = "Translittération";
 "aa.translit_detail" = "La prononciation, en lettres latines";
 "about.english" = "Sens en anglais";
@@ -97,6 +98,19 @@
 "apps.search" = "Rechercher une app";
 "apps.selected" = "%1$ld sélectionnée(s)";
 "apps.title" = "Apps à mettre en pause";
+"audio.credit" = "Récitation du Coran";
+"audio.follow_ayah" = "Aller au verset en cours et suivre la récitation";
+"audio.listen_ayah" = "Écouter le verset %1$@";
+"audio.listen_page" = "Écouter cette page";
+"audio.minimize" = "Réduire le lecteur de récitation";
+"audio.next_ayah" = "Verset suivant";
+"audio.open_player" = "Ouvrir le lecteur de récitation";
+"audio.pause" = "Mettre en pause";
+"audio.pause_ayah" = "Mettre le verset %1$@ en pause";
+"audio.player_title" = "Récitation";
+"audio.previous_ayah" = "Verset précédent";
+"audio.resume" = "Écouter la récitation";
+"audio.unavailable" = "La récitation n’a pas pu être lue. Vérifiez votre connexion et réessayez.";
 "common.back" = "Retour";
 "common.cancel" = "Annuler";
 "common.choose" = "Choisir";
@@ -113,6 +127,9 @@
 "common.today" = "Aujourd’hui";
 "count.verses.one" = "1 verset";
 "count.verses.other" = "%1$ld versets";
+"country.egypt" = "Égypte";
+"country.kuwait" = "Koweït";
+"country.saudi" = "Arabie saoudite";
 "done.app_open" = "%1$@ est ouverte.";
 "done.app_open_for" = "%1$@ est ouverte pour %2$@.";
 "done.ayah_due" = "Verset %1$ld · %2$@";
@@ -365,6 +382,11 @@
 "recall.stage3" = "Récitez tout le verset, puis vérifiez.";
 "recall.tap_check" = "Appuyez pour vérifier";
 "recall.this_verse" = "Récitez ce verset";
+"reciter.hint" = "Touchez lecture pour écouter un extrait. Votre choix s’applique partout où vous écoutez dans Tilawa.";
+"reciter.sample" = "Écouter un extrait de %1$@";
+"reciter.selected" = "Choisi";
+"reciter.stop_sample" = "Arrêter l’extrait";
+"reciter.title" = "Choisir un récitateur";
 "ref.ayah" = "Verset %1$@";
 "ref.ayahs" = "Versets %1$@";
 "remind.between" = "Entre";
@@ -414,6 +436,7 @@
 "settings.read_in" = "Lire en";
 "settings.reading" = "Lecture";
 "settings.reading_reminders" = "Rappels de lecture";
+"settings.reciter" = "Récitateur";
 "settings.reminders" = "Rappels";
 "settings.reminders_detail" = "Quelques versets toutes les quelques heures.";
 "settings.reset" = "Réinitialiser la progression de lecture";
@@ -446,6 +469,8 @@
 "stat.verses_read" = "Versets lus";
 "streak.days.one" = "Série de 1 jour";
 "streak.days.other" = "Série de %1$ld jours";
+"style.mujawwad" = "Mujawwad";
+"style.murattal" = "Murattal";
 "surah.meccan" = "Mecquoise";
 "surah.medinan" = "Médinoise";
 "tab.progress" = "Progression";
@@ -527,17 +552,3 @@
 "wird.when" = "Quand la lisez-vous ?";
 "wird.with_hint" = "Vos rappels habituels le parcourent les jours prévus.";
 "wird.with_reminders" = "Avec mes rappels";
-
-"audio.listen_ayah" = "Écouter le verset %1$@";
-"audio.pause_ayah" = "Mettre le verset %1$@ en pause";
-"audio.listen_page" = "Écouter cette page";
-"audio.pause" = "Mettre en pause";
-"audio.unavailable" = "La récitation n’a pas pu être lue. Vérifiez votre connexion et réessayez.";
-"audio.credit" = "Récitation du Coran";
-"audio.player_title" = "Récitation";
-"audio.open_player" = "Ouvrir le lecteur de récitation";
-"audio.minimize" = "Réduire le lecteur de récitation";
-"audio.resume" = "Écouter la récitation";
-"audio.follow_ayah" = "Aller au verset en cours et suivre la récitation";
-"audio.previous_ayah" = "Verset précédent";
-"audio.next_ayah" = "Verset suivant";

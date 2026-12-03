@@ -86,6 +86,7 @@ struct ReadingView: View {
     @State private var finished: [String] = []
     @State private var showingTextSettings = false
     @State private var showingRecitationPlayer = false
+    @State private var showingReciters = false
     @State private var followsRecitation = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The verse at the top of the screen (for the page thumbnail), the full page, and a verse to scroll to.
@@ -235,6 +236,7 @@ struct ReadingView: View {
         .overlay(alignment: .topTrailing) { ZStack(alignment: .topTrailing) { textSettingsOverlay } }
         .onDisappear { recitation.stop() }
         .onChange(of: page?.key) { _ in recitation.stop() }
+        .sheet(isPresented: $showingReciters) { ReciterSheet() }
         .onAppear {
             if page == nil {
                 page = appState.firstSegment(wirdId: wirdId)
@@ -332,7 +334,29 @@ struct ReadingView: View {
                 .onTapGesture { withAnimation(.easeOut(duration: 0.18)) { showingTextSettings = false } }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
+                MenuLabel(text: tr("aa.recitation"))
+                Button {
+                    withAnimation(.easeOut(duration: 0.18)) { showingTextSettings = false }
+                    showingReciters = true
+                } label: {
+                    HStack(spacing: 10) {
+                        ReciterAvatar(reciter: recitation.reciter, size: 36)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(recitation.reciter.name)
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundColor(DesignTokens.ink)
+                            Text(tr("reciter.title"))
+                                .font(.system(size: 12))
+                                .foregroundColor(DesignTokens.muted)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 10)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
                 MenuLabel(text: tr("aa.read_in"))
+                    .padding(.top, 10)
                 ReadInPicker(selection: Binding(get: { appState.state.readIn }, set: { appState.state.readIn = $0 }))
                     .padding(.top, 8)
                 MenuLabel(text: tr("aa.also_show"))
@@ -402,7 +426,7 @@ struct ReadingView: View {
                         onFollow(ref)
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(tr("audio.player_title"))
+                            Text(recitation.reciter.name)
                                 .font(.caption.weight(.semibold))
                                 .foregroundColor(DesignTokens.muted)
                             Text(tr("today.ayah", refs[index].ayah))

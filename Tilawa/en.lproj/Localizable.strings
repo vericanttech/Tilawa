@@ -79,6 +79,7 @@
 "aa.meaning" = "Meaning";
 "aa.meaning_detail" = "The English translation";
 "aa.read_in" = "Read in";
+"aa.recitation" = "Recitation";
 "aa.translit" = "Transliteration";
 "aa.translit_detail" = "How it sounds, in Latin letters";
 "about.english" = "English meanings";
@@ -97,6 +98,19 @@
 "apps.search" = "Search apps";
 "apps.selected" = "%1$ld selected";
 "apps.title" = "Apps to pause";
+"audio.credit" = "Quran recitation";
+"audio.follow_ayah" = "Jump to the current ayah and follow the recitation";
+"audio.listen_ayah" = "Listen to ayah %1$@";
+"audio.listen_page" = "Listen to this page";
+"audio.minimize" = "Minimize recitation player";
+"audio.next_ayah" = "Next ayah";
+"audio.open_player" = "Open recitation player";
+"audio.pause" = "Pause recitation";
+"audio.pause_ayah" = "Pause ayah %1$@";
+"audio.player_title" = "Recitation";
+"audio.previous_ayah" = "Previous ayah";
+"audio.resume" = "Play recitation";
+"audio.unavailable" = "Recitation couldn’t play. Check your connection and try again.";
 "common.back" = "Back";
 "common.cancel" = "Cancel";
 "common.choose" = "Choose";
@@ -113,6 +127,9 @@
 "common.today" = "Today";
 "count.verses.one" = "1 verse";
 "count.verses.other" = "%1$ld verses";
+"country.egypt" = "Egypt";
+"country.kuwait" = "Kuwait";
+"country.saudi" = "Saudi Arabia";
 "done.app_open" = "%1$@ is open.";
 "done.app_open_for" = "%1$@ is open for the next %2$@.";
 "done.ayah_due" = "Ayah %1$ld · %2$@";
@@ -365,6 +382,11 @@
 "recall.stage3" = "Recall the whole verse, then check yourself.";
 "recall.tap_check" = "Tap to check";
 "recall.this_verse" = "Recall this verse";
+"reciter.hint" = "Tap play to hear a sample. Your choice is used wherever you listen in Tilawa.";
+"reciter.sample" = "Play a sample of %1$@";
+"reciter.selected" = "Selected";
+"reciter.stop_sample" = "Stop the sample";
+"reciter.title" = "Choose a reciter";
 "ref.ayah" = "Ayah %1$@";
 "ref.ayahs" = "Ayahs %1$@";
 "remind.between" = "Between";
@@ -414,6 +436,7 @@
 "settings.read_in" = "Read in";
 "settings.reading" = "Reading";
 "settings.reading_reminders" = "Reading reminders";
+"settings.reciter" = "Reciter";
 "settings.reminders" = "Reminders";
 "settings.reminders_detail" = "A few verses every few hours.";
 "settings.reset" = "Reset reading progress";
@@ -446,6 +469,8 @@
 "stat.verses_read" = "Verses read";
 "streak.days.one" = "1-day streak";
 "streak.days.other" = "%1$ld-day streak";
+"style.mujawwad" = "Mujawwad";
+"style.murattal" = "Murattal";
 "surah.meccan" = "Meccan";
 "surah.medinan" = "Medinan";
 "tab.progress" = "Progress";
@@ -527,17 +552,3 @@
 "wird.when" = "When do you read it?";
 "wird.with_hint" = "Your regular reminders go through it on its days.";
 "wird.with_reminders" = "With my reminders";
-
-"audio.listen_ayah" = "Listen to ayah %1$@";
-"audio.pause_ayah" = "Pause ayah %1$@";
-"audio.listen_page" = "Listen to this page";
-"audio.pause" = "Pause recitation";
-"audio.unavailable" = "Recitation couldn’t play. Check your connection and try again.";
-"audio.credit" = "Quran recitation";
-"audio.player_title" = "Recitation";
-"audio.open_player" = "Open recitation player";
-"audio.minimize" = "Minimize recitation player";
-"audio.resume" = "Play recitation";
-"audio.follow_ayah" = "Jump to the current ayah and follow the recitation";
-"audio.previous_ayah" = "Previous ayah";
-"audio.next_ayah" = "Next ayah";
