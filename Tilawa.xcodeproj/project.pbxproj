@@ -23,6 +23,7 @@
 		B1005 /* ShieldService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1005 /* ShieldService.swift */; };
 		B1006 /* StatsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1006 /* StatsService.swift */; };
 		B1030 /* Analytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1030 /* Analytics.swift */; };
+		B1032 /* RecitationPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1032 /* RecitationPlayer.swift */; };
 		B1007 /* AppStateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1007 /* AppStateStore.swift */; };
 		B1008 /* GateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1008 /* GateView.swift */; };
 		B1009 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1009 /* HomeView.swift */; };
@@ -96,6 +97,7 @@
 		F1005 /* ShieldService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldService.swift; sourceTree = "<group>"; };
 		F1006 /* StatsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsService.swift; sourceTree = "<group>"; };
 		F1030 /* Analytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Analytics.swift; sourceTree = "<group>"; };
+		F1032 /* RecitationPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecitationPlayer.swift; sourceTree = "<group>"; };
 		F1007 /* AppStateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStateStore.swift; sourceTree = "<group>"; };
 		F1008 /* GateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GateView.swift; sourceTree = "<group>"; };
 		F1009 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
@@ -237,6 +239,7 @@
 				F1005 /* ShieldService.swift */,
 				F1006 /* StatsService.swift */,
 				F1030 /* Analytics.swift */,
+				F1032 /* RecitationPlayer.swift */,
 				F1007 /* AppStateStore.swift */,
 				WSNAP /* ReadingWidgetSnapshot.swift */,
 				F1025 /* Localization.swift */,
@@ -417,6 +420,7 @@
 				B1005 /* ShieldService.swift in Sources */,
 				B1006 /* StatsService.swift in Sources */,
 				B1030 /* Analytics.swift in Sources */,
+				B1032 /* RecitationPlayer.swift in Sources */,
 				B1007 /* AppStateStore.swift in Sources */,
 				WRAPP /* ReadingWidgetSnapshot.swift in Sources */,
 				B1008 /* GateView.swift in Sources */,

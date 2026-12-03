@@ -527,3 +527,17 @@
 "wird.when" = "When do you read it?";
 "wird.with_hint" = "Your regular reminders go through it on its days.";
 "wird.with_reminders" = "With my reminders";
+
+"audio.listen_ayah" = "Listen to ayah %1$@";
+"audio.pause_ayah" = "Pause ayah %1$@";
+"audio.listen_page" = "Listen to this page";
+"audio.pause" = "Pause recitation";
+"audio.unavailable" = "Recitation couldn’t play. Check your connection and try again.";
+"audio.credit" = "Quran recitation";
+"audio.player_title" = "Recitation";
+"audio.open_player" = "Open recitation player";
+"audio.minimize" = "Minimize recitation player";
+"audio.resume" = "Play recitation";
+"audio.follow_ayah" = "Jump to the current ayah and follow the recitation";
+"audio.previous_ayah" = "Previous ayah";
+"audio.next_ayah" = "Next ayah";

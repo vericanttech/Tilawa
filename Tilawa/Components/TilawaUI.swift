@@ -74,6 +74,39 @@ struct CircleIconButton: View {
     }
 }
 
+struct VerseRecitationButton: View {
+    @ObservedObject var player: RecitationPlayer
+    let ref: Mushaf.Ref
+
+    var body: some View {
+        let isCurrent = player.current == ref
+        let isPlaying = isCurrent && player.wantsPlayback
+        Button {
+            player.toggleVerse(ref)
+        } label: {
+            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(DesignTokens.accent)
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(isCurrent ? DesignTokens.paper : DesignTokens.accentTint))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tr(isPlaying ? "audio.pause_ayah" : "audio.listen_ayah", ref.ayah))
+    }
+}
+
+struct RecitationError: View {
+    var body: some View {
+        Label(tr("audio.unavailable"), systemImage: "exclamationmark.circle")
+            .font(DesignTokens.caption)
+            .foregroundColor(DesignTokens.streak)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+    }
+}
+
 // MARK: - Surfaces
 
 extension View {

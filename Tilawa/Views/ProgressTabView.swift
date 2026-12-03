@@ -673,6 +673,7 @@ struct OpenJuz: Identifiable { let id: Int }
 /// wird and the khatm plan don't move back.
 struct JuzSheet: View {
     @ObservedObject var appState: AppStateStore
+    @ObservedObject private var recitation = RecitationPlayer.shared
     let juz: Int
     let todayColor: Color
 
@@ -693,6 +694,8 @@ struct JuzSheet: View {
         }
         .background(DesignTokens.paper.ignoresSafeArea())
         .presentationDetents([.large])
+        .onChange(of: reading) { _ in recitation.stop() }
+        .onDisappear { recitation.stop() }
     }
 
     // MARK: Overview
@@ -849,6 +852,9 @@ struct JuzSheet: View {
             .padding(.top, 20)
             .padding(.bottom, 12)
 
+            pageAudioControls(page: page)
+            if recitation.failed { RecitationError() }
+
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 14) {
                     ForEach(runs(page: page)) { run in
@@ -862,7 +868,7 @@ struct JuzSheet: View {
                         }
                         if appState.state.readIn == .arabic {
                             // As on the Mushaf page: the verses run on, each closed by its number.
-                            Text(run.verses.map { $0.text + " \u{FD3F}" + Mushaf.arabicNumber($0.id) + "\u{FD3E} " }.joined())
+                            Text(arabicPassage(run))
                                 .font(DesignTokens.readingArabic(28))
                                 .foregroundColor(DesignTokens.ink)
                                 .lineSpacing(12)
@@ -875,6 +881,10 @@ struct JuzSheet: View {
                                     VerseMark(number: verse.id)
                                     VerseLines(verse: verse, state: appState.state)
                                 }
+                                .frame(maxWidth: .infinity)
+                                .background(RoundedRectangle(cornerRadius: 12).fill(
+                                    isCurrent(verse, in: run) ? DesignTokens.accentTint : .clear
+                                ))
                             }
                         }
                     }
@@ -904,6 +914,41 @@ struct JuzSheet: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
         }
+    }
+
+    private func pageAudioControls(page: Int) -> some View {
+        let refs = Mushaf.refs(onPage: page, quran: quran)
+        return HStack {
+            Button {
+                recitation.toggleSequence(refs)
+            } label: {
+                Label(tr(recitation.wantsPlayback ? "audio.pause" : "audio.listen_page"),
+                      systemImage: recitation.wantsPlayback ? "pause.fill" : "play.fill")
+            }
+            .buttonStyle(TextButtonStyle())
+            .disabled(refs.isEmpty)
+            Spacer(minLength: 8)
+            if let ref = recitation.current {
+                Text(tr("today.ayah", ref.ayah))
+                    .font(DesignTokens.caption)
+                    .foregroundColor(DesignTokens.muted)
+            }
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private func isCurrent(_ verse: Verse, in run: Run) -> Bool {
+        recitation.current == Mushaf.Ref(surah: run.surah.id, ayah: verse.id)
+    }
+
+    private func arabicPassage(_ run: Run) -> AttributedString {
+        var passage = AttributedString()
+        for verse in run.verses {
+            var ayah = AttributedString(verse.text + " \u{FD3F}" + Mushaf.arabicNumber(verse.id) + "\u{FD3E} ")
+            if isCurrent(verse, in: run) { ayah.backgroundColor = DesignTokens.accentTint }
+            passage += ayah
+        }
+        return passage
     }
 
     private func circleButton(_ icon: String, _ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {

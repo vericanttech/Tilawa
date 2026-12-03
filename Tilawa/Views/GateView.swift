@@ -75,6 +75,7 @@ struct DoneInfo: Equatable {
 /// (the rest of a wird, the next wird due today, then the main surah), and every page read counts.
 struct ReadingView: View {
     @ObservedObject var appState: AppStateStore
+    @ObservedObject private var recitation = RecitationPlayer.shared
     let wirdId: Int?
     let onClose: () -> Void
     let onFinish: (DoneInfo) -> Void
@@ -84,6 +85,9 @@ struct ReadingView: View {
     @State private var read: [ReadingSegment] = []
     @State private var finished: [String] = []
     @State private var showingTextSettings = false
+    @State private var showingRecitationPlayer = false
+    @State private var followsRecitation = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The verse at the top of the screen (for the page thumbnail), the full page, and a verse to scroll to.
     @State private var topVerse: Int?
     @State private var showingMushaf = false
@@ -104,10 +108,12 @@ struct ReadingView: View {
         return Mushaf.Ref(surah: surah.id, ayah: id)
     }
 
-    private var sessionRefs: Set<Mushaf.Ref> {
+    private var recitationRefs: [Mushaf.Ref] {
         guard let surah else { return [] }
-        return Set(verses.map { Mushaf.Ref(surah: surah.id, ayah: $0.id) })
+        return verses.map { Mushaf.Ref(surah: surah.id, ayah: $0.id) }
     }
+
+    private var sessionRefs: Set<Mushaf.Ref> { Set(recitationRefs) }
 
     private var mushafPage: Int? { nowRef.map { Mushaf.page(surah: $0.surah, ayah: $0.ayah) } }
     private var surah: Surah? { page?.surah }
@@ -116,6 +122,7 @@ struct ReadingView: View {
     var body: some View {
         VStack(spacing: 0) {
             GateHeader(title: tr("gate.surah", surah?.title ?? ""), onClose: onClose) { textMenu }
+            if recitation.failed { RecitationError() }
 
             ScrollViewReader { proxy in
                 ZStack(alignment: .topTrailing) {
@@ -143,7 +150,9 @@ struct ReadingView: View {
                             verseBlock(verse)
                                 .id("v\(verse.id)")
                                 .background(GeometryReader { geo in
-                                    Color.clear.preference(key: VerseOffsetKey.self, value: [verse.id: geo.frame(in: .named("reading")).minY])
+                                    Color.clear.preference(key: VerseOffsetKey.self, value: [
+                                        verse.id: geo.frame(in: .named("reading")).minY
+                                    ])
                                 })
                         }
                         Color.clear.frame(height: 1)
@@ -156,6 +165,9 @@ struct ReadingView: View {
                     .padding(.top, 16)
                     .padding(.bottom, 24)
                 }
+                .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in
+                    if recitation.current != nil { followsRecitation = false }
+                })
                 .coordinateSpace(name: "reading")
                 .background(GeometryReader { geo in
                     Color.clear
@@ -179,6 +191,7 @@ struct ReadingView: View {
                 if let mushafPage {
                     VStack(alignment: .trailing, spacing: 4) {
                         Button {
+                            recitation.stop()
                             mushafHintSeen = true
                             showingMushaf = true
                         } label: {
@@ -201,6 +214,14 @@ struct ReadingView: View {
                     }
                 }
                 }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if !recitationRefs.isEmpty {
+                        readingAudioControls { ref in scrollToRecitation(ref, using: proxy) }
+                    }
+                }
+                .onChange(of: recitation.current) { ref in
+                    if let ref, followsRecitation { scrollToRecitation(ref, using: proxy) }
+                }
             }
 
             if let page {
@@ -212,6 +233,8 @@ struct ReadingView: View {
         }
         .background(DesignTokens.paper.ignoresSafeArea())
         .overlay(alignment: .topTrailing) { ZStack(alignment: .topTrailing) { textSettingsOverlay } }
+        .onDisappear { recitation.stop() }
+        .onChange(of: page?.key) { _ in recitation.stop() }
         .onAppear {
             if page == nil {
                 page = appState.firstSegment(wirdId: wirdId)
@@ -236,6 +259,7 @@ struct ReadingView: View {
 
     /// Done or Keep reading before the end of the page has been on screen: ask how far they read first.
     private func leave(keepReading: Bool) {
+        recitation.stop()
         if reachedEndOf != page?.key, verses.count > 1 {
             keepReadingAfterHowFar = keepReading
             askingHowFar = true
@@ -344,11 +368,124 @@ struct ReadingView: View {
     }
 
     private func verseBlock(_ verse: Verse) -> some View {
-        VStack(spacing: 14) {
+        let ref = surah.map { Mushaf.Ref(surah: $0.id, ayah: verse.id) }
+        let isCurrent = ref != nil && recitation.current == ref
+        return VStack(spacing: 14) {
             VerseMark(number: verse.id)
             VerseLines(verse: verse, state: appState.state)
+                .frame(maxWidth: .infinity)
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 12).fill(isCurrent ? DesignTokens.accentTint : .clear))
+                .padding(-10)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func scrollToRecitation(_ ref: Mushaf.Ref, using proxy: ScrollViewProxy) {
+        guard sessionRefs.contains(ref) else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+            proxy.scrollTo("v\(ref.ayah)", anchor: .center)
+        }
+    }
+
+    private func readingAudioControls(onFollow: @escaping (Mushaf.Ref) -> Void) -> some View {
+        let refs = recitationRefs
+        let currentIndex = recitation.current.flatMap { refs.firstIndex(of: $0) }
+        let visibleIndex = nowRef.flatMap { refs.firstIndex(of: $0) } ?? 0
+        let index = currentIndex ?? visibleIndex
+        return Group {
+            if showingRecitationPlayer {
+                HStack(spacing: 4) {
+                    Button {
+                        guard let ref = recitation.current else { return }
+                        followsRecitation = true
+                        onFollow(ref)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(tr("audio.player_title"))
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(DesignTokens.muted)
+                            Text(tr("today.ayah", refs[index].ayah))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundColor(DesignTokens.ink)
+                        }
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(currentIndex == nil)
+                    .accessibilityHint(tr("audio.follow_ayah"))
+
+                    CircleIconButton(systemName: "backward.end.fill",
+                                     accessibilityLabel: tr("audio.previous_ayah"), background: DesignTokens.accentTint) {
+                        followsRecitation = true
+                        recitation.selectSequence(refs, startingAt: index - 1, autoplay: recitation.wantsPlayback)
+                    }
+                    .disabled(index == 0)
+                    .opacity(index == 0 ? 0.35 : 1)
+
+                    audioButton(
+                        recitation.wantsPlayback ? "pause.fill" : "play.fill",
+                        label: tr(recitation.wantsPlayback ? "audio.pause" : "audio.resume"),
+                        size: 44
+                    ) {
+                        if !recitation.wantsPlayback {
+                            followsRecitation = true
+                            if let ref = recitation.current { onFollow(ref) }
+                        }
+                        recitation.toggleSequence(refs, startingAt: visibleIndex)
+                    }
+
+                    CircleIconButton(systemName: "forward.end.fill",
+                                     accessibilityLabel: tr("audio.next_ayah"), background: DesignTokens.accentTint) {
+                        followsRecitation = true
+                        recitation.selectSequence(refs, startingAt: index + 1, autoplay: recitation.wantsPlayback)
+                    }
+                    .disabled(index == refs.count - 1)
+                    .opacity(index == refs.count - 1 ? 0.35 : 1)
+
+                    CircleIconButton(systemName: "chevron.down", accessibilityLabel: tr("audio.minimize"),
+                                     background: DesignTokens.surface) {
+                        toggleRecitationBar()
+                    }
+                }
+                .padding(.leading, 14)
+                .padding(.trailing, 6)
+                .padding(.vertical, 7)
+                .background(RoundedRectangle(cornerRadius: 20).fill(DesignTokens.surface))
+                .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(DesignTokens.outline, lineWidth: 1))
+            } else {
+                audioButton(recitation.wantsPlayback ? "waveform" : "headphones",
+                            label: tr("audio.open_player"), size: 48) { toggleRecitationBar() }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .shadow(color: DesignTokens.ink.opacity(0.12), radius: 8, y: 3)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .background(alignment: .bottom) {
+            LinearGradient(colors: [.clear, DesignTokens.paper], startPoint: .top, endPoint: .bottom)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func audioButton(_ icon: String, label: String, size: CGFloat, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(.white)
+                .frame(width: size, height: size)
+                .background(Circle().fill(DesignTokens.accent))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private func toggleRecitationBar() {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+            showingRecitationPlayer.toggle()
+        }
     }
 
     private var rangeText: String {
@@ -986,6 +1123,7 @@ struct ReadingTransliteration: View {
 
 struct RecallView: View {
     @ObservedObject var appState: AppStateStore
+    @ObservedObject private var recitation = RecitationPlayer.shared
     let onClose: () -> Void
     let onFinish: (DoneInfo) -> Void
 
@@ -1018,11 +1156,17 @@ struct RecallView: View {
             GateHeader(title: tr("recall.header", surah?.title ?? ""), onClose: onClose) {
                 Color.clear.frame(width: 44, height: 44)
             }
+            if recitation.failed { RecitationError() }
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 20) {
                     if let verse {
-                        VerseMark(number: verse.id)
+                        HStack(spacing: 8) {
+                            VerseMark(number: verse.id)
+                            if let surah, stage == 0 || revealed {
+                                VerseRecitationButton(player: recitation, ref: Mushaf.Ref(surah: surah.id, ayah: verse.id))
+                            }
+                        }
                     }
                     Text(caption)
                         .font(.system(size: 14))
@@ -1065,6 +1209,9 @@ struct RecallView: View {
         }
         .background(DesignTokens.paper.ignoresSafeArea())
         .onAppear(perform: start)
+        .onDisappear { recitation.stop() }
+        .onChange(of: verse?.id) { _ in recitation.stop() }
+        .onChange(of: stage) { _ in recitation.stop() }
     }
 
     private var barLabel: String {

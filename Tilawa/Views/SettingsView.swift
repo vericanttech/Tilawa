@@ -767,6 +767,11 @@ struct SettingsView: View {
                         credit: TranslationText.credit,
                         destination: URL(string: "https://quranenc.com/en/browse/english_saheeh")!
                     )
+                    attributionLink(
+                        "audio.credit",
+                        credit: "\(RecitationPlayer.reciter) · Quran Foundation",
+                        destination: URL(string: "https://quran.foundation")!
+                    )
                 }
                 .padding(DesignTokens.spacingL)
 

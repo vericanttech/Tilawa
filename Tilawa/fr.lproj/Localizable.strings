@@ -527,3 +527,17 @@
 "wird.when" = "Quand la lisez-vous ?";
 "wird.with_hint" = "Vos rappels habituels le parcourent les jours prévus.";
 "wird.with_reminders" = "Avec mes rappels";
+
+"audio.listen_ayah" = "Écouter le verset %1$@";
+"audio.pause_ayah" = "Mettre le verset %1$@ en pause";
+"audio.listen_page" = "Écouter cette page";
+"audio.pause" = "Mettre en pause";
+"audio.unavailable" = "La récitation n’a pas pu être lue. Vérifiez votre connexion et réessayez.";
+"audio.credit" = "Récitation du Coran";
+"audio.player_title" = "Récitation";
+"audio.open_player" = "Ouvrir le lecteur de récitation";
+"audio.minimize" = "Réduire le lecteur de récitation";
+"audio.resume" = "Écouter la récitation";
+"audio.follow_ayah" = "Aller au verset en cours et suivre la récitation";
+"audio.previous_ayah" = "Verset précédent";
+"audio.next_ayah" = "Verset suivant";

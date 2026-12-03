@@ -607,3 +607,17 @@
 "wird.when" = "متى تقرؤها؟";
 "wird.with_hint" = "تمرّ به تذكيراتك المعتادة في أيامه.";
 "wird.with_reminders" = "مع تذكيراتي";
+
+"audio.listen_ayah" = "استمع إلى الآية %1$@";
+"audio.pause_ayah" = "أوقف تلاوة الآية %1$@ مؤقتًا";
+"audio.listen_page" = "استمع إلى هذه الصفحة";
+"audio.pause" = "أوقف التلاوة مؤقتًا";
+"audio.unavailable" = "تعذّر تشغيل التلاوة. تحقّق من اتصالك وحاول مرة أخرى.";
+"audio.credit" = "تلاوة القرآن";
+"audio.player_title" = "التلاوة";
+"audio.open_player" = "افتح مشغّل التلاوة";
+"audio.minimize" = "صغّر مشغّل التلاوة";
+"audio.resume" = "شغّل التلاوة";
+"audio.follow_ayah" = "انتقل إلى الآية الحالية وتابع التلاوة";
+"audio.previous_ayah" = "الآية السابقة";
+"audio.next_ayah" = "الآية التالية";
