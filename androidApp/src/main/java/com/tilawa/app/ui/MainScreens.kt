@@ -48,6 +48,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -493,6 +494,9 @@ fun SettingsScreen(vm: MainViewModel) {
     val state = vm.state
     var showApps by remember { mutableStateOf(false) }
     var showReset by remember { mutableStateOf(false) }
+    var showReciters by remember { mutableStateOf(false) }
+    Recitation.attach(context)
+    if (showReciters) ReciterSheet { showReciters = false }
     // Wird, Reading and Reminders fold away, one open at a time, so all three fit on screen.
     var open by remember { mutableStateOf<String?>(null) }
     val toggle = { key: String -> open = if (open == key) null else key }
@@ -552,6 +556,8 @@ fun SettingsScreen(vm: MainViewModel) {
                 Hairline()
                 ToggleRow(tr("settings.show_meaning"), tr("settings.show_meaning_detail"), state.showMeaning) { v -> vm.update { it.copy(showMeaning = v) } }
             }
+            Hairline()
+            ReciterRow { showReciters = true }
             Hairline()
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("settings.session_length"), color = T.Ink, fontSize = 16.sp)
@@ -687,7 +693,7 @@ private fun AboutSection(vm: MainViewModel, version: String) {
             AttributionLink(tr("about.translit"), "tanzil.net") { uri.openUri("https://tanzil.net") }
             AttributionLink(tr("about.page_numbers"), "Tanzil Quran metadata · CC BY 3.0") { uri.openUri("https://tanzil.net/docs/quran_metadata") }
             AttributionLink(tr("about.english"), vm.quran.translationCredit) { uri.openUri("https://quranenc.com/en/browse/english_saheeh") }
-            AttributionLink(tr("audio.credit"), "${Recitation.RECITER} · Quran Foundation") { uri.openUri("https://quran.foundation") }
+            AttributionLink(tr("audio.credit"), "${Recitation.reciter.name} · Quran Foundation") { uri.openUri("https://quran.foundation") }
         }
         Hairline()
         Row(
@@ -751,6 +757,24 @@ private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChang
             Text(subtitle, color = T.Muted, fontSize = 13.sp)
         }
         Switch(checked, null, colors = tilawaSwitchColors())
+    }
+}
+
+/** "Reciter", with who it is now; opens the picker. */
+@Composable
+private fun ReciterRow(onClick: () -> Unit) {
+    val r = Recitation.reciter
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ReciterAvatar(r, 40.dp)
+        Column(Modifier.weight(1f)) {
+            Text(tr("settings.reciter"), color = T.Ink, fontSize = 16.sp)
+            Text(listOfNotNull(r.name, r.style?.let { tr(it) }).joinToString(" · "), color = T.Muted, fontSize = 13.sp)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.Muted)
     }
 }
 

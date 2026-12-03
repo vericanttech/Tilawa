@@ -1,5 +1,24 @@
 package com.tilawa.app.ui
 
+import android.annotation.SuppressLint
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import com.tilawa.app.audio.Reciter
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -107,7 +126,7 @@ internal fun ReadingAudioControls(
                         .clickable(enabled = currentIndex != null, onClickLabel = tr("audio.follow_ayah")) { Recitation.current?.let(follow) },
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(tr("audio.player_title"), color = T.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(Recitation.reciter.name, color = T.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(tr("today.ayah", refs[index].ayah), color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 SmallCircle(Icons.Default.SkipPrevious, tr("audio.previous_ayah"), T.AccentTint, enabled = index > 0) {
@@ -154,6 +173,79 @@ private fun SmallCircle(icon: ImageVector, label: String, background: Color, ena
     ) {
         Box(Modifier.size(36.dp).clip(CircleShape).background(background), contentAlignment = Alignment.Center) {
             Icon(icon, label, tint = T.Accent, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+/** Who recites: one card per reciter with a sample to hear, the chosen one ticked. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ReciterSheet(dismiss: () -> Unit) {
+    Recitation.attach(LocalContext.current)
+    DisposableEffect(Unit) { onDispose { if (Recitation.previewing != null) Recitation.stop() } }
+    ModalBottomSheet(
+        onDismissRequest = dismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = T.Paper,
+        contentColor = T.Ink,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(tr("reciter.title"), color = T.Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(tr("reciter.hint"), color = T.Muted, fontSize = 14.sp, lineHeight = 20.sp)
+            RecitationError()
+            Spacer(Modifier.height(4.dp))
+            Reciter.all.forEach { r -> ReciterCard(r, chosen = r == Recitation.reciter) { Recitation.choose(r) } }
+        }
+    }
+}
+
+@Composable
+private fun ReciterCard(r: Reciter, chosen: Boolean, choose: () -> Unit) {
+    val playing = Recitation.previewing == r && Recitation.wantsPlayback
+    val details = listOfNotNull(tr(r.country), r.style?.let { tr(it) }).joinToString(" · ")
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(T.Surface)
+            .border(if (chosen) 2.dp else 1.dp, if (chosen) T.Accent else T.Hairline, RoundedCornerShape(18.dp))
+            .selectable(selected = chosen, role = Role.RadioButton, onClick = choose)
+            .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ReciterAvatar(r, 56.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(r.nameArabic, color = T.Ink, fontFamily = ArabicFont, fontSize = 20.sp, maxLines = 1, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+            Text(r.name, color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, lineHeight = 20.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (chosen) Icon(Icons.Default.Check, null, tint = T.Accent, modifier = Modifier.size(14.dp))
+                Text(if (chosen) tr("reciter.selected") + " · " + details else details, color = if (chosen) T.Accent else T.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        val label = if (playing) tr("reciter.stop_sample") else tr("reciter.sample", r.name)
+        Box(
+            Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label) { Recitation.togglePreview(r) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(T.AccentTint), contentAlignment = Alignment.Center) {
+                Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, label, tint = T.Accent, modifier = Modifier.size(22.dp))
+            }
+        }
+    }
+}
+
+/** The reciter's photo when the app has one (res/drawable/reciter_<id>), else the first letter of the Arabic name. */
+@Composable
+internal fun ReciterAvatar(r: Reciter, size: Dp) {
+    val context = LocalContext.current
+    @SuppressLint("DiscouragedApi")
+    val photo = remember(r.id) { context.resources.getIdentifier("reciter_" + r.id, "drawable", context.packageName) }
+    if (photo != 0) {
+        Image(painterResource(photo), null, contentScale = ContentScale.Crop, modifier = Modifier.size(size).clip(CircleShape))
+    } else {
+        Box(Modifier.size(size).clip(CircleShape).background(T.AccentTint), contentAlignment = Alignment.Center) {
+            Text(r.nameArabic.take(1), color = T.Accent, fontFamily = ArabicFont, fontSize = (size.value * 0.42f).sp)
         }
     }
 }

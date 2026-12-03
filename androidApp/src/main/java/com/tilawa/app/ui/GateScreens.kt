@@ -236,6 +236,7 @@ private fun ReadingScreen(vm: MainViewModel) {
     // page follows the ayah playing (scrolling by hand stops that until they tap the ayah in the bar).
     val recitationRefs = remember(current) { verses.map { Mushaf.Ref(surah.id, it.id) } }
     var playerOpen by remember { mutableStateOf(false) }
+    var showReciters by remember { mutableStateOf(false) }
     var followsRecitation by remember { mutableStateOf(true) }
     var autoScrolling by remember { mutableStateOf(false) }
     var viewport by remember { mutableIntStateOf(0) }
@@ -336,11 +337,12 @@ private fun ReadingScreen(vm: MainViewModel) {
                     shadowElevation = 8.dp,
                     border = BorderStroke(1.dp, T.PaperLine),
                 ) {
-                    TextSettings(vm)
+                    TextSettings(vm) { menu = false; showReciters = true }
                 }
             }
         }
         RecitationScope()
+        if (showReciters) ReciterSheet { showReciters = false }
         RecitationError()
 
         Box(Modifier.weight(1f).onGloballyPositioned { viewport = it.size.height }) {
@@ -540,9 +542,24 @@ internal fun VerseLines(verse: Verse, readIn: ReadIn, showArabic: Boolean, showT
 
 /** The "Aa" card: which text to read in, and what else to show with it. */
 @Composable
-private fun TextSettings(vm: MainViewModel) {
+private fun TextSettings(vm: MainViewModel, chooseReciter: (() -> Unit)? = null) {
     val state = vm.state
     Column(Modifier.width(300.dp).padding(horizontal = 20.dp, vertical = 10.dp)) {
+        if (chooseReciter != null) {
+            MenuLabel(tr("aa.recitation"))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = chooseReciter).padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ReciterAvatar(Recitation.reciter, 36.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(Recitation.reciter.name, color = T.Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(tr("reciter.title"), color = T.Muted, fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
         MenuLabel(tr("aa.read_in"))
         Spacer(Modifier.height(8.dp))
         Segmented(ReadIn.entries.map { it to it.short }, state.readIn) { v -> vm.update { it.copy(readIn = v) } }

@@ -1,6 +1,6 @@
 # Recitation audio on Android
 
-Tilawa streams Mishary Rashid Alafasy’s recitation from Quran Foundation on both platforms. On Android the player is `audio/Recitation.kt` (Media3) and its controls are in `ui/RecitationUI.kt`; the sections below describe how it works.
+Tilawa streams recitation from Quran Foundation on both platforms, in the voice the user picks (Settings → Reading → Reciter, or the Aa menu while reading; Mishary Rashid Alafasy by default). On Android the player is `audio/Recitation.kt` (Media3), the reciters and their folders are in `audio/Reciters.kt`, and the controls and picker are in `ui/RecitationUI.kt`. A reciter photo is optional: add `res/drawable/reciter_<id>.jpg` (on iOS, an image set `reciter-<id>`) once you have permission to use it. The sections below describe how it works; other reciters use their own folder in place of `Alafasy/mp3`.
 
 ## Build the Android app on Windows
 
