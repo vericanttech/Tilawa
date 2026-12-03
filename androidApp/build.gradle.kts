@@ -51,6 +51,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
 
+    // Streams the ayah recitation (see audio/Recitation.kt).
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+
     // Anonymous usage counts (see analytics/Analytics.kt).
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-analytics")

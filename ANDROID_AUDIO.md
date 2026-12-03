@@ -1,6 +1,6 @@
 # Recitation audio on Android
 
-Tilawa on iOS streams Mishary Rashid Alafasy’s recitation from Quran Foundation. Android can use the same HTTPS streams with Media3. The Android branch has the reading and juz screens ready for integration. The player below is an implementation guide.
+Tilawa streams Mishary Rashid Alafasy’s recitation from Quran Foundation on both platforms. On Android the player is `audio/Recitation.kt` (Media3) and its controls are in `ui/RecitationUI.kt`; the sections below describe how it works.
 
 ## Build the Android app on Windows
 

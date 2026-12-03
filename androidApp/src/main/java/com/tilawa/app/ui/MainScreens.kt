@@ -1,5 +1,6 @@
 package com.tilawa.app.ui
 
+import com.tilawa.app.audio.Recitation
 import androidx.compose.ui.semantics.role
 import com.tilawa.app.i18n.trp
 import com.tilawa.app.i18n.tr
@@ -686,6 +687,7 @@ private fun AboutSection(vm: MainViewModel, version: String) {
             AttributionLink(tr("about.translit"), "tanzil.net") { uri.openUri("https://tanzil.net") }
             AttributionLink(tr("about.page_numbers"), "Tanzil Quran metadata · CC BY 3.0") { uri.openUri("https://tanzil.net/docs/quran_metadata") }
             AttributionLink(tr("about.english"), vm.quran.translationCredit) { uri.openUri("https://quranenc.com/en/browse/english_saheeh") }
+            AttributionLink(tr("audio.credit"), "${Recitation.RECITER} · Quran Foundation") { uri.openUri("https://quran.foundation") }
         }
         Hairline()
         Row(

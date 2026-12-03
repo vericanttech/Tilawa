@@ -1,5 +1,9 @@
 package com.tilawa.app.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import com.tilawa.app.audio.RecitationScope
+import com.tilawa.app.audio.Recitation
 import com.tilawa.app.i18n.trp
 import com.tilawa.app.i18n.tr
 import androidx.compose.foundation.border
@@ -228,6 +232,32 @@ private fun ReadingScreen(vm: MainViewModel) {
         mushafHintSeen = true
         hints.edit().putBoolean("mushafThumbnailSeen", true).apply()
     }
+    // The recitation player: the verses of this page in order, whether the bar is open, and whether the
+    // page follows the ayah playing (scrolling by hand stops that until they tap the ayah in the bar).
+    val recitationRefs = remember(current) { verses.map { Mushaf.Ref(surah.id, it.id) } }
+    var playerOpen by remember { mutableStateOf(false) }
+    var followsRecitation by remember { mutableStateOf(true) }
+    var autoScrolling by remember { mutableStateOf(false) }
+    var viewport by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    fun scrollToRecitation(ref: Mushaf.Ref) {
+        val top = verseTops[ref.ayah] ?: return
+        scope.launch {
+            autoScrolling = true
+            try {
+                scroll.animateScrollTo((top + with(density) { 16.dp.toPx() }.toInt() - viewport / 3).coerceAtLeast(0))
+            } finally {
+                autoScrolling = false
+            }
+        }
+    }
+    LaunchedEffect(current) { Recitation.stop() }
+    LaunchedEffect(scroll) {
+        snapshotFlow { scroll.isScrollInProgress }.collect { if (it && !autoScrolling && Recitation.current != null) followsRecitation = false }
+    }
+    LaunchedEffect(Recitation.current) {
+        Recitation.current?.let { if (followsRecitation && it in sessionRefs) scrollToRecitation(it) }
+    }
     if (showingMushaf && mushafPage != null) {
         MushafPageSheet(mushafPage, vm.quran, sessionRefs, nowRef, dismiss = { showingMushaf = false })
     }
@@ -265,6 +295,7 @@ private fun ReadingScreen(vm: MainViewModel) {
 
     // Done or Keep reading before the end of the page has been on screen: ask how far they read first.
     fun leave(keepReading: Boolean) {
+        Recitation.stop()
         if (!reachedEnd && verses.size > 1) askingHowFar = keepReading
         else finishOrContinue(keepReading)
     }
@@ -309,8 +340,10 @@ private fun ReadingScreen(vm: MainViewModel) {
                 }
             }
         }
+        RecitationScope()
+        RecitationError()
 
-        Box(Modifier.weight(1f)) {
+        Box(Modifier.weight(1f).onGloballyPositioned { viewport = it.size.height }) {
         Column(
             Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 28.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -333,10 +366,28 @@ private fun ReadingScreen(vm: MainViewModel) {
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     VerseMark(verse.id)
-                    VerseLines(verse, state.readIn, state.showArabic, state.showTransliteration, state.showMeaning)
+                    val playing = Recitation.current == Mushaf.Ref(surah.id, verse.id)
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (playing) T.AccentTint else Color.Transparent).padding(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        VerseLines(verse, state.readIn, state.showArabic, state.showTransliteration, state.showMeaning)
+                    }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            // Room for the player, so it doesn't cover the last verse.
+            Spacer(Modifier.height(72.dp))
+        }
+        if (recitationRefs.isNotEmpty()) {
+            ReadingAudioControls(
+                refs = recitationRefs,
+                visibleIndex = recitationRefs.indexOf(nowRef).coerceAtLeast(0),
+                expanded = playerOpen,
+                onExpandedChange = { playerOpen = it },
+                follow = { ref -> followsRecitation = true; scrollToRecitation(ref) },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
         if (mushafPage != null) {
             Column(
@@ -345,6 +396,7 @@ private fun ReadingScreen(vm: MainViewModel) {
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 MushafThumbnail(mushafPage, mushafLines, sessionRefs, nowRef) {
+                    Recitation.stop()
                     seeMushafHint()
                     showingMushaf = true
                 }
@@ -592,13 +644,19 @@ private fun RecallScreen(vm: MainViewModel) {
 
     Column(Modifier.fillMaxSize().background(T.Paper).statusBarsPadding().navigationBarsPadding()) {
         GateHeader(tr("recall.header", surah.title), if (canClose) vm::dismissGate else null)
+        RecitationScope()
+        RecitationError()
+        LaunchedEffect(current.id) { Recitation.stop() }
 
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            VerseMark(current.id)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                VerseMark(current.id)
+                if (stage == 0 || revealed) VerseRecitationButton(Mushaf.Ref(surah.id, current.id))
+            }
             Text(caption, color = T.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
             // People who don't read the Arabic script recall the transliteration instead.
             val arabic = state.readIn == ReadIn.ARABIC

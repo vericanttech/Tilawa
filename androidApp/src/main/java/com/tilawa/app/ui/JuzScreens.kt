@@ -1,5 +1,14 @@
 package com.tilawa.app.ui
 
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.runtime.LaunchedEffect
+import com.tilawa.app.audio.RecitationScope
+import com.tilawa.app.audio.Recitation
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -98,7 +107,7 @@ private fun JuzOverview(vm: MainViewModel, juz: Int, pageStates: List<Mushaf.Pag
                                 .clickable(role = Role.Button, onClickLabel = tr("juz.page", page)) { open(page) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("$page", color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("$page", color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
                     }
                     // Keep the last row's squares the same size.
@@ -164,7 +173,26 @@ private fun PageReader(vm: MainViewModel, page: Int, pageStates: List<Mushaf.Pag
             Spacer(Modifier.size(8.dp))
             PageArrow(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("juz.page", page + 1), page < Mushaf.PAGE_COUNT) { marked = null; turn(page + 1) }
         }
-        Spacer(Modifier.height(12.dp))
+        RecitationScope()
+        LaunchedEffect(page) { Recitation.stop() }
+        // Listening is separate from "I read this page": it plays the page's ayahs and stops at its end.
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val playing = Recitation.wantsPlayback
+            Row(
+                Modifier.clip(RoundedCornerShape(20.dp))
+                    .clickable(enabled = refs.isNotEmpty(), role = Role.Button) { Recitation.toggleSequence(refs) }
+                    .padding(horizontal = 4.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = T.Accent, modifier = Modifier.size(20.dp))
+                Text(tr(if (playing) "audio.pause" else "audio.listen_page"), color = T.Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.weight(1f))
+            Recitation.current?.let { Text(tr("today.ayah", it.ayah), color = T.Muted, fontSize = 13.sp) }
+        }
+        RecitationError()
+        Spacer(Modifier.height(8.dp))
         Column(
             Modifier.weight(1f).verticalScroll(remember(page) { ScrollState(0) }),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -186,13 +214,24 @@ private fun PageReader(vm: MainViewModel, page: Int, pageStates: List<Mushaf.Pag
                 val verses = run.mapNotNull { ref -> surah.verses.firstOrNull { it.id == ref.ayah } }
                 if (state.readIn == ReadIn.ARABIC) {
                     // As on the Mushaf page: the verses run on, each closed by its number.
-                    val text = verses.joinToString("") { it.text + " \uFD3F" + Mushaf.arabicNumber(it.id) + "\uFD3E " }
+                    val text = buildAnnotatedString {
+                        verses.forEach { verse ->
+                            val ayah = verse.text + " \uFD3F" + Mushaf.arabicNumber(verse.id) + "\uFD3E "
+                            if (Recitation.current == Mushaf.Ref(surah.id, verse.id)) withStyle(SpanStyle(background = T.AccentTint)) { append(ayah) }
+                            else append(ayah)
+                        }
+                    }
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                         Text(text, color = T.Ink, fontFamily = ReadingArabicFont, fontSize = 28.sp, lineHeight = 50.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     }
                 } else {
                     verses.forEach { verse ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val playing = Recitation.current == Mushaf.Ref(surah.id, verse.id)
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (playing) T.AccentTint else Color.Transparent).padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
                             VerseMark(verse.id)
                             VerseLines(verse, state.readIn, state.showArabic, state.showTransliteration, state.showMeaning)
                         }
@@ -218,10 +257,10 @@ private fun PageReader(vm: MainViewModel, page: Int, pageStates: List<Mushaf.Pag
 @Composable
 private fun PageArrow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(CircleShape).background(if (enabled) T.Surface else T.Paper)
+        Modifier.size(40.dp).clip(CircleShape).background(if (enabled) T.AccentTint else T.Track)
             .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = if (enabled) T.Ink else T.PaperLine, modifier = Modifier.size(22.dp)) }
+    ) { Icon(icon, label, tint = if (enabled) T.Accent else T.Muted, modifier = Modifier.size(22.dp)) }
 }
 
 private fun pageColors(state: Mushaf.PageState, today: Boolean) = when {
