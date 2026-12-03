@@ -117,18 +117,24 @@ struct ContinueReadingView: View {
                     .accessibilityAddTraits(.isHeader)
 
                 if reading.isReview {
-                    prompt(reading.label("widget.review_moment", "A moment for Muraja’ah"), action: reading.label("action.review_now", "Review now"))
+                    prompt(
+                        Text(verbatim: reading.label("widget.review_moment", "A moment for Muraja’ah")),
+                        action: Text(verbatim: reading.label("action.review_now", "Review now"))
+                    )
                 } else if let first = reading.ayahs.first {
                     preview(reading, first: first)
                 } else {
-                    prompt(reading.label("widget.pick_up", "Pick up where you left off."), action: reading.label("widget.continue", "Continue reading"))
+                    prompt(
+                        Text(verbatim: reading.label("widget.pick_up", "Pick up where you left off.")),
+                        action: Text(verbatim: reading.label("widget.continue", "Continue reading"))
+                    )
                 }
             } else {
                 Text("Continue Reading")
                     .font(DesignTokens.headline)
                     .foregroundStyle(ink)
                     .accessibilityAddTraits(.isHeader)
-                prompt("Choose a surah to get started.", action: "Open Tilawa")
+                prompt(Text("Choose a surah to get started."), action: Text("Open Tilawa"))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -170,13 +176,13 @@ struct ContinueReadingView: View {
         }
     }
 
-    private func prompt(_ message: LocalizedStringKey, action: LocalizedStringKey) -> some View {
+    private func prompt(_ message: Text, action: Text) -> some View {
         VStack(alignment: .leading, spacing: DesignTokens.spacingXs) {
-            Text(message)
+            message
                 .font(DesignTokens.serif(17))
                 .foregroundStyle(ink)
                 .lineLimit(2)
-            Text(action)
+            action
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(accent)
                 .widgetAccentable()

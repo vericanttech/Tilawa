@@ -618,6 +618,7 @@ struct MushafPageSheet: View {
                         ForEach(segments(of: run)) { segment in
                             Text(text(for: segment.refs, in: run.surah))
                                 .font(DesignTokens.readingArabic(26))
+                                .foregroundColor(DesignTokens.ink)
                                 .lineSpacing(10)
                                 .multilineTextAlignment(.center)
                                 .frame(maxWidth: .infinity)

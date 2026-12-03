@@ -718,12 +718,16 @@ struct JuzSheet: View {
                         Button {
                             open(page)
                         } label: {
-                            Text("\(page)")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(style.1)
-                                .frame(maxWidth: .infinity)
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(style.0)
                                 .aspectRatio(1.25, contentMode: .fit)
-                                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(style.0))
+                                .overlay {
+                                    Text("\(page)")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .monospacedDigit()
+                                        .foregroundColor(style.1)
+                                        .lineLimit(1)
+                                }
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(tr("juz.page", page))
@@ -860,6 +864,7 @@ struct JuzSheet: View {
                             // As on the Mushaf page: the verses run on, each closed by its number.
                             Text(run.verses.map { $0.text + " \u{FD3F}" + Mushaf.arabicNumber($0.id) + "\u{FD3E} " }.joined())
                                 .font(DesignTokens.readingArabic(28))
+                                .foregroundColor(DesignTokens.ink)
                                 .lineSpacing(12)
                                 .multilineTextAlignment(.center)
                                 .frame(maxWidth: .infinity)
@@ -905,9 +910,9 @@ struct JuzSheet: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundColor(enabled ? DesignTokens.ink : DesignTokens.paperLine)
+                .foregroundColor(enabled ? DesignTokens.accent : DesignTokens.muted)
                 .frame(width: 40, height: 40)
-                .background(Circle().fill(enabled ? DesignTokens.surface : DesignTokens.paper))
+                .background(Circle().fill(enabled ? DesignTokens.accentTint : DesignTokens.track))
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
