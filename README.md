@@ -20,6 +20,8 @@ From a terminal:
 
 The APK is written to `androidApp/build/outputs/apk/debug/androidApp-debug.apk`.
 
+See the [Windows build and recitation audio guide](ANDROID_AUDIO.md) for PowerShell commands and the streaming player implementation.
+
 ### Enable app guarding
 
 Android does not provide Apple's Family Controls API. Tilawa uses an opt-in Accessibility Service solely to detect when a selected launcher app becomes active and display the reading gate. In Tilawa, open **Settings → Choose guarded apps**, select apps, then open **Settings → Accessibility service** and enable **Tilawa app guard**. The service does not request window-content access and does not read, store, or transmit screen contents.
